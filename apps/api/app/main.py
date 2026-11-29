@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.v1.backtest import router as backtest_router
 from app.api.v1.data import router as data_router
 from app.api.v1.health import router as health_router
 from app.api.v1.optimize import router as optimize_router
@@ -102,6 +103,7 @@ def create_app() -> FastAPI:
     application.include_router(portfolio_router, prefix=API_V1_PREFIX)
     application.include_router(pnl_router, prefix=API_V1_PREFIX)
     application.include_router(optimize_router, prefix=API_V1_PREFIX)
+    application.include_router(backtest_router, prefix=API_V1_PREFIX)
     application.include_router(v2_router, prefix=API_V1_PREFIX)
     return application
 

@@ -464,6 +464,483 @@
         "title": "BackfillSymbolResult",
         "type": "object"
       },
+      "BacktestDefaults": {
+        "description": "Conservative defaults preselected by the UI.",
+        "properties": {
+          "benchmark": {
+            "title": "Benchmark",
+            "type": "string"
+          },
+          "expected_block_length": {
+            "title": "Expected Block Length",
+            "type": "integer"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "lookback_days": {
+            "title": "Lookback Days",
+            "type": "integer"
+          },
+          "max_weight": {
+            "title": "Max Weight",
+            "type": "number"
+          },
+          "method_id": {
+            "title": "Method Id",
+            "type": "string"
+          },
+          "num_paths": {
+            "title": "Num Paths",
+            "type": "integer"
+          },
+          "rebalance_days": {
+            "title": "Rebalance Days",
+            "type": "integer"
+          },
+          "train_ratio": {
+            "title": "Train Ratio",
+            "type": "number"
+          },
+          "window_type": {
+            "enum": [
+              "rolling",
+              "expanding"
+            ],
+            "title": "Window Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method_id",
+          "train_ratio",
+          "window_type",
+          "lookback_days",
+          "rebalance_days",
+          "num_paths",
+          "expected_block_length",
+          "horizon_days",
+          "benchmark",
+          "max_weight"
+        ],
+        "title": "BacktestDefaults",
+        "type": "object"
+      },
+      "BacktestMethodOption": {
+        "description": "Registry metadata for one backtest method.",
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parameter_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter Schema"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "parameter_schema"
+        ],
+        "title": "BacktestMethodOption",
+        "type": "object"
+      },
+      "BacktestMetricsResponse": {
+        "description": "Performance and cost summary metrics for one backtest series.",
+        "properties": {
+          "annual_turnover": {
+            "title": "Annual Turnover",
+            "type": "number"
+          },
+          "annualized_volatility": {
+            "title": "Annualized Volatility",
+            "type": "number"
+          },
+          "cagr": {
+            "title": "Cagr",
+            "type": "number"
+          },
+          "in_sample_cagr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Sample Cagr"
+          },
+          "in_sample_sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Sample Sharpe"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "sharpe": {
+            "title": "Sharpe",
+            "type": "number"
+          },
+          "total_cost_drag": {
+            "title": "Total Cost Drag",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cagr",
+          "annualized_volatility",
+          "sharpe",
+          "max_drawdown",
+          "annual_turnover",
+          "total_cost_drag"
+        ],
+        "title": "BacktestMetricsResponse",
+        "type": "object"
+      },
+      "BacktestOptionsResponse": {
+        "description": "Available backtest methods, defaults, and universe scope.",
+        "properties": {
+          "beta_universe": {
+            "default": "all",
+            "description": "Universe scope for backtesting (all HOSE/HNX/UPCoM symbols).",
+            "title": "Beta Universe",
+            "type": "string"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/BacktestDefaults"
+          },
+          "max_stocks": {
+            "title": "Max Stocks",
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestMethodOption"
+            },
+            "title": "Methods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "methods",
+          "defaults",
+          "max_stocks"
+        ],
+        "title": "BacktestOptionsResponse",
+        "type": "object"
+      },
+      "BacktestRequest": {
+        "description": "Request payload for running an out-of-sample backtest or block bootstrap.",
+        "properties": {
+          "benchmark": {
+            "default": "VNINDEX",
+            "title": "Benchmark",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "max_sector_weight": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Sector Weight"
+          },
+          "max_weight": {
+            "default": 0.25,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Max Weight",
+            "type": "number"
+          },
+          "method_id": {
+            "default": "chronological_split",
+            "enum": [
+              "chronological_split",
+              "walk_forward",
+              "block_bootstrap"
+            ],
+            "title": "Method Id",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "precomputed_returns": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrecomputedReturnsPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sectors": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectors"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Symbols",
+            "type": "array"
+          },
+          "target_weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Weights"
+          }
+        },
+        "required": [
+          "symbols",
+          "start",
+          "end"
+        ],
+        "title": "BacktestRequest",
+        "type": "object"
+      },
+      "BacktestResponse": {
+        "description": "Out-of-sample backtest response (chronological split or walk-forward).",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "baselines": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestSeriesResponse"
+            },
+            "title": "Baselines",
+            "type": "array"
+          },
+          "dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "kind": {
+            "const": "backtest",
+            "default": "backtest",
+            "title": "Kind",
+            "type": "string"
+          },
+          "method_id": {
+            "title": "Method Id",
+            "type": "string"
+          },
+          "method_name": {
+            "title": "Method Name",
+            "type": "string"
+          },
+          "oos_end": {
+            "title": "Oos End",
+            "type": "string"
+          },
+          "oos_start": {
+            "title": "Oos Start",
+            "type": "string"
+          },
+          "rebalance_dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rebalance Dates",
+            "type": "array"
+          },
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestSeriesResponse"
+            },
+            "title": "Strategies",
+            "type": "array"
+          },
+          "used_precomputed_returns": {
+            "title": "Used Precomputed Returns",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "method_id",
+          "method_name",
+          "oos_start",
+          "oos_end",
+          "dates",
+          "strategies",
+          "baselines",
+          "warnings",
+          "rebalance_dates",
+          "assumptions",
+          "used_precomputed_returns"
+        ],
+        "title": "BacktestResponse",
+        "type": "object"
+      },
+      "BacktestSeriesResponse": {
+        "description": "Gross and net equity/drawdown curves and summary metrics for one strategy.",
+        "properties": {
+          "average_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Average Weights",
+            "type": "object"
+          },
+          "dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "gross_drawdown": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Gross Drawdown",
+            "type": "array"
+          },
+          "gross_growth": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Gross Growth",
+            "type": "array"
+          },
+          "gross_metrics": {
+            "$ref": "#/components/schemas/BacktestMetricsResponse"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "net_drawdown": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Net Drawdown",
+            "type": "array"
+          },
+          "net_growth": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Net Growth",
+            "type": "array"
+          },
+          "net_metrics": {
+            "$ref": "#/components/schemas/BacktestMetricsResponse"
+          },
+          "weight_snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/WeightSnapshotResponse"
+            },
+            "title": "Weight Snapshots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "dates",
+          "gross_growth",
+          "net_growth",
+          "gross_drawdown",
+          "net_drawdown",
+          "gross_metrics",
+          "net_metrics"
+        ],
+        "title": "BacktestSeriesResponse",
+        "type": "object"
+      },
       "BenchmarkMetrics": {
         "description": "A group's performance and risk against the selected benchmark.",
         "properties": {
@@ -604,6 +1081,210 @@
           "exchange"
         ],
         "title": "BenchmarkOption",
+        "type": "object"
+      },
+      "BootstrapBandSeriesResponse": {
+        "description": "Percentile growth-of-100 bands for the selected portfolio vs equal-weight median.",
+        "properties": {
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "equal_weight_p50": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Equal Weight P50",
+            "type": "array"
+          },
+          "p25": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P25",
+            "type": "array"
+          },
+          "p5": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P5",
+            "type": "array"
+          },
+          "p50": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P50",
+            "type": "array"
+          },
+          "p75": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P75",
+            "type": "array"
+          },
+          "p95": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P95",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "p5",
+          "p25",
+          "p50",
+          "p75",
+          "p95",
+          "equal_weight_p50"
+        ],
+        "title": "BootstrapBandSeriesResponse",
+        "type": "object"
+      },
+      "BootstrapResponse": {
+        "description": "Stationary block bootstrap resampling response.",
+        "properties": {
+          "assumptions": {
+            "$ref": "#/components/schemas/Assumptions"
+          },
+          "cagr": {
+            "$ref": "#/components/schemas/BootstrapStatSummaryResponse"
+          },
+          "equal_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Equal Weights",
+            "type": "object"
+          },
+          "expected_block_length": {
+            "title": "Expected Block Length",
+            "type": "integer"
+          },
+          "growth_bands": {
+            "$ref": "#/components/schemas/BootstrapBandSeriesResponse"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "bootstrap",
+            "default": "bootstrap",
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_drawdown": {
+            "$ref": "#/components/schemas/BootstrapStatSummaryResponse"
+          },
+          "method_id": {
+            "title": "Method Id",
+            "type": "string"
+          },
+          "method_name": {
+            "title": "Method Name",
+            "type": "string"
+          },
+          "num_paths": {
+            "title": "Num Paths",
+            "type": "integer"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "sharpe": {
+            "$ref": "#/components/schemas/BootstrapStatSummaryResponse"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symbols",
+            "type": "array"
+          },
+          "target_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Target Weights",
+            "type": "object"
+          },
+          "used_precomputed_returns": {
+            "title": "Used Precomputed Returns",
+            "type": "boolean"
+          },
+          "volatility": {
+            "$ref": "#/components/schemas/BootstrapStatSummaryResponse"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "win_rate_vs_equal_weight": {
+            "title": "Win Rate Vs Equal Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "method_id",
+          "method_name",
+          "num_paths",
+          "expected_block_length",
+          "horizon_days",
+          "seed",
+          "growth_bands",
+          "sharpe",
+          "cagr",
+          "volatility",
+          "max_drawdown",
+          "win_rate_vs_equal_weight",
+          "warnings",
+          "assumptions",
+          "used_precomputed_returns"
+        ],
+        "title": "BootstrapResponse",
+        "type": "object"
+      },
+      "BootstrapStatSummaryResponse": {
+        "description": "5th, 50th, and 95th percentile summary for one distribution metric.",
+        "properties": {
+          "p5": {
+            "title": "P5",
+            "type": "number"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "number"
+          },
+          "p95": {
+            "title": "P95",
+            "type": "number"
+          }
+        },
+        "required": [
+          "p5",
+          "p50",
+          "p95"
+        ],
+        "title": "BootstrapStatSummaryResponse",
         "type": "object"
       },
       "Bound": {
@@ -2724,6 +3405,56 @@
           "freshness"
         ],
         "title": "PortfolioEvaluationResponse",
+        "type": "object"
+      },
+      "PrecomputedReturnsPayload": {
+        "description": "Optional client-supplied aligned returns matrix (avoids v2_daily_prices egress).",
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Columns",
+            "type": "array"
+          },
+          "data": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "maxItems": 2500,
+            "minItems": 2,
+            "title": "Data",
+            "type": "array"
+          },
+          "dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 2500,
+            "minItems": 2,
+            "title": "Dates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dates",
+          "columns",
+          "data"
+        ],
+        "title": "PrecomputedReturnsPayload",
         "type": "object"
       },
       "PresetOption": {
@@ -5099,6 +5830,28 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WeightSnapshotResponse": {
+        "description": "Target portfolio weights applied on one rebalance date.",
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "required": [
+          "date",
+          "weights"
+        ],
+        "title": "WeightSnapshotResponse",
+        "type": "object"
+      },
       "Window": {
         "description": "The effective analysis window, in trading days.",
         "properties": {
@@ -5245,6 +5998,78 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/backtest": {
+      "post": {
+        "description": "Out-of-sample backtesting across HOSE, HNX, and UPCoM stocks (up to max_stocks).",
+        "operationId": "run_backtest_endpoint_api_v1_backtest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacktestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BacktestResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BootstrapResponse"
+                    }
+                  ],
+                  "title": "Response Run Backtest Endpoint Api V1 Backtest Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Backtest Endpoint",
+        "tags": [
+          "backtest"
+        ]
+      }
+    },
+    "/api/v1/backtest/options": {
+      "get": {
+        "description": "Out-of-sample backtesting across HOSE, HNX, and UPCoM stocks (up to max_stocks).",
+        "operationId": "get_backtest_options_api_v1_backtest_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Backtest Options",
+        "tags": [
+          "backtest"
+        ]
+      }
+    },
     "/api/v1/data/backfill": {
       "post": {
         "description": "Run an incremental on-demand backfill for the requested symbols.",

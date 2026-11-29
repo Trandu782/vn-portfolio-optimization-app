@@ -1,0 +1,257 @@
+/**
+ * Pure payload & chart-data helpers for out-of-sample backtesting (Node-testable).
+ */
+
+import type { components } from "../schema";
+
+import type {
+  BacktestResponse,
+  BacktestSeriesResponse,
+  BootstrapResponse,
+  CostMode,
+} from "./glossary";
+
+type Schemas = components["schemas"];
+
+export type PrecomputedReturnsPayload = Schemas["PrecomputedReturnsPayload"];
+
+export interface UniverseReturnsMatrix {
+  dates: string[];
+  columns: string[];
+  data: Array<Array<number | null>>;
+}
+
+export function buildPrecomputedReturns(
+  matrix: UniverseReturnsMatrix | null | undefined,
+  targetSymbols: string[],
+): PrecomputedReturnsPayload | null {
+  if (!matrix || matrix.dates.length < 2 || matrix.columns.length === 0) {
+    return null;
+  }
+  const colIndex = new Map<string, number>();
+  matrix.columns.forEach((col, idx) => colIndex.set(col.toUpperCase(), idx));
+
+  const indices: number[] = [];
+  const columns: string[] = [];
+  for (const sym of targetSymbols) {
+    const code = sym.toUpperCase();
+    const idx = colIndex.get(code);
+    if (idx === undefined) return null;
+    indices.push(idx);
+    columns.push(code);
+  }
+
+  const data = matrix.data.map((row) => indices.map((idx) => row[idx] ?? null));
+  return {
+    dates: matrix.dates,
+    columns,
+    data,
+  };
+}
+
+export interface ChartRow {
+  date: string;
+  [seriesId: string]: string | number;
+}
+
+export function buildEquityChartData(
+  result: BacktestResponse,
+  costMode: CostMode,
+): ChartRow[] {
+  const allSeries = [...result.strategies, ...result.baselines];
+  return result.dates.map((date, idx) => {
+    const row: ChartRow = { date };
+    for (const s of allSeries) {
+      const arr = costMode === "net" ? s.net_growth : s.gross_growth;
+      row[s.id] = arr[idx] ?? 100;
+    }
+    return row;
+  });
+}
+
+export function buildDrawdownChartData(
+  result: BacktestResponse,
+  costMode: CostMode,
+): ChartRow[] {
+  const allSeries = [...result.strategies, ...result.baselines];
+  return result.dates.map((date, idx) => {
+    const row: ChartRow = { date };
+    for (const s of allSeries) {
+      const arr = costMode === "net" ? s.net_drawdown : s.gross_drawdown;
+      row[s.id] = arr[idx] ?? 0;
+    }
+    return row;
+  });
+}
+
+export interface BootstrapChartRow {
+  day: number;
+  p5: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+  bandOuterBase: number;
+  bandOuterHeight: number;
+  bandInnerBase: number;
+  bandInnerHeight: number;
+  equalWeightP50: number;
+}
+
+export function buildBootstrapChartData(result: BootstrapResponse): BootstrapChartRow[] {
+  const b = result.growth_bands;
+  return b.days.map((day, idx) => {
+    const p5 = b.p5[idx] ?? 100;
+    const p25 = b.p25[idx] ?? 100;
+    const p50 = b.p50[idx] ?? 100;
+    const p75 = b.p75[idx] ?? 100;
+    const p95 = b.p95[idx] ?? 100;
+    return {
+      day,
+      p5,
+      p25,
+      p50,
+      p75,
+      p95,
+      bandOuterBase: p5,
+      bandOuterHeight: Math.max(0, p95 - p5),
+      bandInnerBase: p25,
+      bandInnerHeight: Math.max(0, p75 - p25),
+      equalWeightP50: b.equal_weight_p50[idx] ?? 100,
+    };
+  });
+}
+
+export interface PortfolioWeightColumn {
+  id: string;
+  label: string;
+  weights: Record<string, number>;
+}
+
+export interface PortfolioWeightRow {
+  symbol: string;
+  sector: string;
+  weights: Record<string, number>;
+}
+
+export function buildPortfolioWeightRows(
+  columns: ReadonlyArray<PortfolioWeightColumn>,
+  sortByColumnId: string,
+  sectors: Record<string, string> | null | undefined,
+  hideZero: boolean,
+): {
+  rows: PortfolioWeightRow[];
+  activeCount: number;
+  hiddenZeroCount: number;
+} {
+  const symbolSet = new Set<string>();
+  for (const col of columns) {
+    for (const sym of Object.keys(col.weights)) {
+      symbolSet.add(sym);
+    }
+  }
+
+  const allRows: PortfolioWeightRow[] = Array.from(symbolSet).map((symbol) => {
+    const weights: Record<string, number> = {};
+    for (const col of columns) {
+      weights[col.id] = col.weights[symbol] ?? 0;
+    }
+    return {
+      symbol,
+      sector: sectors?.[symbol] ?? "Unknown",
+      weights,
+    };
+  });
+
+  allRows.sort((a, b) => {
+    const wa = a.weights[sortByColumnId] ?? 0;
+    const wb = b.weights[sortByColumnId] ?? 0;
+    if (Math.abs(wb - wa) > 1e-9) return wb - wa;
+    return a.symbol.localeCompare(b.symbol);
+  });
+
+  const isActive = (row: PortfolioWeightRow) =>
+    columns.some((col) => (row.weights[col.id] ?? 0) >= 1e-6);
+
+  const activeRows = allRows.filter(isActive);
+  const activeCount = activeRows.length;
+  const hiddenZeroCount = allRows.length - activeCount;
+
+  return {
+    rows: hideZero ? activeRows : allRows,
+    activeCount,
+    hiddenZeroCount,
+  };
+}
+
+export interface SectorAllocationRow {
+  sector: string;
+  weight: number;
+}
+
+export function buildSectorAllocationRows(
+  weights: Record<string, number>,
+  sectors: Record<string, string> | null | undefined,
+): SectorAllocationRow[] {
+  const totals = new Map<string, number>();
+  for (const [symbol, w] of Object.entries(weights)) {
+    if (w < 1e-6) continue;
+    const sector = sectors?.[symbol] ?? "Unknown";
+    totals.set(sector, (totals.get(sector) ?? 0) + w);
+  }
+  return Array.from(totals.entries())
+    .map(([sector, weight]) => ({ sector, weight }))
+    .sort((a, b) => b.weight - a.weight || a.sector.localeCompare(b.sector));
+}
+
+export interface WeightTimelineResult {
+  keys: string[];
+  rows: Array<{ date: string; [key: string]: string | number }>;
+}
+
+export function buildWeightTimelineData(
+  series: BacktestSeriesResponse | undefined,
+  maxTopSymbols = 7,
+): WeightTimelineResult {
+  const snapshots = series?.weight_snapshots ?? [];
+  if (snapshots.length === 0) {
+    return { keys: [], rows: [] };
+  }
+
+  const totals = new Map<string, number>();
+  for (const snap of snapshots) {
+    for (const [sym, w] of Object.entries(snap.weights)) {
+      if (w >= 1e-6) {
+        totals.set(sym, (totals.get(sym) ?? 0) + w);
+      }
+    }
+  }
+
+  const ranked = Array.from(totals.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([sym]) => sym);
+
+  const topKeys = ranked.slice(0, maxTopSymbols);
+  const topSet = new Set(topKeys);
+  const hasOther = ranked.length > maxTopSymbols;
+  const keys = hasOther ? [...topKeys, "Other"] : topKeys;
+
+  const rows = snapshots.map((snap) => {
+    const row: { date: string; [key: string]: string | number } = { date: snap.date };
+    for (const k of topKeys) {
+      row[k] = Number(((snap.weights[k] ?? 0) * 100).toFixed(2));
+    }
+    if (hasOther) {
+      let other = 0;
+      for (const [sym, w] of Object.entries(snap.weights)) {
+        if (!topSet.has(sym) && w >= 1e-6) {
+          other += w;
+        }
+      }
+      row.Other = Number((other * 100).toFixed(2));
+    }
+    return row;
+  });
+
+  return { keys, rows };
+}

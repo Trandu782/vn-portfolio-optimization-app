@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/api/v1/backtest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Backtest Endpoint
+         * @description Out-of-sample backtesting across HOSE, HNX, and UPCoM stocks (up to max_stocks).
+         */
+        post: operations["run_backtest_endpoint_api_v1_backtest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backtest/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Backtest Options
+         * @description Out-of-sample backtesting across HOSE, HNX, and UPCoM stocks (up to max_stocks).
+         */
+        get: operations["get_backtest_options_api_v1_backtest_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data/backfill": {
         parameters: {
             query?: never;
@@ -933,6 +973,201 @@ export interface components {
             symbol: string;
         };
         /**
+         * BacktestDefaults
+         * @description Conservative defaults preselected by the UI.
+         */
+        BacktestDefaults: {
+            /** Benchmark */
+            benchmark: string;
+            /** Expected Block Length */
+            expected_block_length: number;
+            /** Horizon Days */
+            horizon_days: number;
+            /** Lookback Days */
+            lookback_days: number;
+            /** Max Weight */
+            max_weight: number;
+            /** Method Id */
+            method_id: string;
+            /** Num Paths */
+            num_paths: number;
+            /** Rebalance Days */
+            rebalance_days: number;
+            /** Train Ratio */
+            train_ratio: number;
+            /**
+             * Window Type
+             * @enum {string}
+             */
+            window_type: "rolling" | "expanding";
+        };
+        /**
+         * BacktestMethodOption
+         * @description Registry metadata for one backtest method.
+         */
+        BacktestMethodOption: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parameter Schema */
+            parameter_schema: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * BacktestMetricsResponse
+         * @description Performance and cost summary metrics for one backtest series.
+         */
+        BacktestMetricsResponse: {
+            /** Annual Turnover */
+            annual_turnover: number;
+            /** Annualized Volatility */
+            annualized_volatility: number;
+            /** Cagr */
+            cagr: number;
+            /** In Sample Cagr */
+            in_sample_cagr?: number | null;
+            /** In Sample Sharpe */
+            in_sample_sharpe?: number | null;
+            /** Max Drawdown */
+            max_drawdown: number;
+            /** Sharpe */
+            sharpe: number;
+            /** Total Cost Drag */
+            total_cost_drag: number;
+        };
+        /**
+         * BacktestOptionsResponse
+         * @description Available backtest methods, defaults, and universe scope.
+         */
+        BacktestOptionsResponse: {
+            /**
+             * Beta Universe
+             * @description Universe scope for backtesting (all HOSE/HNX/UPCoM symbols).
+             * @default all
+             */
+            beta_universe: string;
+            defaults: components["schemas"]["BacktestDefaults"];
+            /** Max Stocks */
+            max_stocks: number;
+            /** Methods */
+            methods: components["schemas"]["BacktestMethodOption"][];
+        };
+        /**
+         * BacktestRequest
+         * @description Request payload for running an out-of-sample backtest or block bootstrap.
+         */
+        BacktestRequest: {
+            /**
+             * Benchmark
+             * @default VNINDEX
+             */
+            benchmark: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Max Sector Weight */
+            max_sector_weight?: number | null;
+            /**
+             * Max Weight
+             * @default 0.25
+             */
+            max_weight: number;
+            /**
+             * Method Id
+             * @default chronological_split
+             * @enum {string}
+             */
+            method_id: "chronological_split" | "walk_forward" | "block_bootstrap";
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+            precomputed_returns?: components["schemas"]["PrecomputedReturnsPayload"] | null;
+            /** Sectors */
+            sectors?: {
+                [key: string]: string;
+            } | null;
+            settings?: components["schemas"]["UserSettings"] | null;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Symbols */
+            symbols: string[];
+            /** Target Weights */
+            target_weights?: {
+                [key: string]: number;
+            } | null;
+        };
+        /**
+         * BacktestResponse
+         * @description Out-of-sample backtest response (chronological split or walk-forward).
+         */
+        BacktestResponse: {
+            assumptions: components["schemas"]["Assumptions"];
+            /** Baselines */
+            baselines: components["schemas"]["BacktestSeriesResponse"][];
+            /** Dates */
+            dates: string[];
+            /**
+             * Kind
+             * @default backtest
+             * @constant
+             */
+            kind: "backtest";
+            /** Method Id */
+            method_id: string;
+            /** Method Name */
+            method_name: string;
+            /** Oos End */
+            oos_end: string;
+            /** Oos Start */
+            oos_start: string;
+            /** Rebalance Dates */
+            rebalance_dates: string[];
+            /** Strategies */
+            strategies: components["schemas"]["BacktestSeriesResponse"][];
+            /** Used Precomputed Returns */
+            used_precomputed_returns: boolean;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * BacktestSeriesResponse
+         * @description Gross and net equity/drawdown curves and summary metrics for one strategy.
+         */
+        BacktestSeriesResponse: {
+            /** Average Weights */
+            average_weights?: {
+                [key: string]: number;
+            };
+            /** Dates */
+            dates: string[];
+            /** Gross Drawdown */
+            gross_drawdown: number[];
+            /** Gross Growth */
+            gross_growth: number[];
+            gross_metrics: components["schemas"]["BacktestMetricsResponse"];
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Net Drawdown */
+            net_drawdown: number[];
+            /** Net Growth */
+            net_growth: number[];
+            net_metrics: components["schemas"]["BacktestMetricsResponse"];
+            /** Weight Snapshots */
+            weight_snapshots?: components["schemas"]["WeightSnapshotResponse"][];
+        };
+        /**
          * BenchmarkMetrics
          * @description A group's performance and risk against the selected benchmark.
          */
@@ -984,6 +1219,84 @@ export interface components {
             exchange: string;
             /** Name */
             name: string;
+        };
+        /**
+         * BootstrapBandSeriesResponse
+         * @description Percentile growth-of-100 bands for the selected portfolio vs equal-weight median.
+         */
+        BootstrapBandSeriesResponse: {
+            /** Days */
+            days: number[];
+            /** Equal Weight P50 */
+            equal_weight_p50: number[];
+            /** P25 */
+            p25: number[];
+            /** P5 */
+            p5: number[];
+            /** P50 */
+            p50: number[];
+            /** P75 */
+            p75: number[];
+            /** P95 */
+            p95: number[];
+        };
+        /**
+         * BootstrapResponse
+         * @description Stationary block bootstrap resampling response.
+         */
+        BootstrapResponse: {
+            assumptions: components["schemas"]["Assumptions"];
+            cagr: components["schemas"]["BootstrapStatSummaryResponse"];
+            /** Equal Weights */
+            equal_weights?: {
+                [key: string]: number;
+            };
+            /** Expected Block Length */
+            expected_block_length: number;
+            growth_bands: components["schemas"]["BootstrapBandSeriesResponse"];
+            /** Horizon Days */
+            horizon_days: number;
+            /**
+             * Kind
+             * @default bootstrap
+             * @constant
+             */
+            kind: "bootstrap";
+            max_drawdown: components["schemas"]["BootstrapStatSummaryResponse"];
+            /** Method Id */
+            method_id: string;
+            /** Method Name */
+            method_name: string;
+            /** Num Paths */
+            num_paths: number;
+            /** Seed */
+            seed: number | null;
+            sharpe: components["schemas"]["BootstrapStatSummaryResponse"];
+            /** Symbols */
+            symbols?: string[];
+            /** Target Weights */
+            target_weights?: {
+                [key: string]: number;
+            };
+            /** Used Precomputed Returns */
+            used_precomputed_returns: boolean;
+            volatility: components["schemas"]["BootstrapStatSummaryResponse"];
+            /** Warnings */
+            warnings: string[];
+            /** Win Rate Vs Equal Weight */
+            win_rate_vs_equal_weight: number;
+        };
+        /**
+         * BootstrapStatSummaryResponse
+         * @description 5th, 50th, and 95th percentile summary for one distribution metric.
+         */
+        BootstrapStatSummaryResponse: {
+            /** P5 */
+            p5: number;
+            /** P50 */
+            p50: number;
+            /** P95 */
+            p95: number;
         };
         /**
          * Bound
@@ -1892,6 +2205,18 @@ export interface components {
             weights: {
                 [key: string]: number;
             };
+        };
+        /**
+         * PrecomputedReturnsPayload
+         * @description Optional client-supplied aligned returns matrix (avoids v2_daily_prices egress).
+         */
+        PrecomputedReturnsPayload: {
+            /** Columns */
+            columns: string[];
+            /** Data */
+            data: (number | null)[][];
+            /** Dates */
+            dates: string[];
         };
         /**
          * PresetOption
@@ -2953,6 +3278,18 @@ export interface components {
             type: string;
         };
         /**
+         * WeightSnapshotResponse
+         * @description Target portfolio weights applied on one rebalance date.
+         */
+        WeightSnapshotResponse: {
+            /** Date */
+            date: string;
+            /** Weights */
+            weights: {
+                [key: string]: number;
+            };
+        };
+        /**
          * Window
          * @description The effective analysis window, in trading days.
          */
@@ -3027,6 +3364,59 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    run_backtest_endpoint_api_v1_backtest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BacktestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestResponse"] | components["schemas"]["BootstrapResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_backtest_options_api_v1_backtest_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestOptionsResponse"];
+                };
+            };
+        };
+    };
     backfill_api_v1_data_backfill_post: {
         parameters: {
             query?: never;

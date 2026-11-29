@@ -133,6 +133,11 @@ registration** — see `docs/EXTENDING.md`. Deferred features
   price bar is `stale` and is dropped as `stale_price_data`, never `suspended`.
 - **`core.portfolio`** — holdings and cash valuation shared by the Portfolio,
   P&L and Rebalance pages.
+- **`core.backtest`** — `BacktestMethod` registry (`chronological_split`,
+  `walk_forward`, `block_bootstrap`) for out-of-sample portfolio evaluation
+  (VN100-only Beta under `/optimize`), with continuous daily weight drift and
+  Vietnamese brokerage fee + sell tax deductions. Pure Python (`numpy`,
+  `pandas`, `scipy`, `pydantic` only).
 
 ## Data layer
 

@@ -77,6 +77,13 @@ the feature itself waits.
   `/api/v1/data/quality`, `/api/v1/data/providers/status` and `/api/v1/data/probe`;
   a web data-freshness badge. See `docs/DATA.md` and ADR 0002.
 
+## V2 Beta — Out-of-Sample Backtesting (Optimize Tab)
+
+- **Out-of-sample backtesting (`core.backtest`, VN100-only Beta)**:
+  - `BacktestMethod` registry (`chronological_split`, `walk_forward`, `block_bootstrap`) in `packages/core/core/backtest/` using only `numpy`, `pandas`, `scipy`, and `pydantic` (keeping the serverless bundle slim; no `cvxpy`, `scikit-learn`, or `torch`).
+  - `GET /api/v1/backtest/options` and `POST /api/v1/backtest` with VN100-only universe validation and optional `precomputed_returns` fast path.
+  - Guided **Out-of-sample reality check** section mounted under `/optimize` (`apps/web/components/backtest/`).
+
 ## Removed in V1.1 (may return in V2)
 
 V1.1 simplifies the product to CFA Level 1/2 methods. These V1 features were

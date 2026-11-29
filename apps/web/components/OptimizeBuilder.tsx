@@ -62,6 +62,7 @@ import { OptimizeCapital, resolveCapital, type CapitalMode } from "./OptimizeCap
 import { TickerDetailDrawer } from "./TickerDetailDrawer";
 import { TimeframePicker } from "./TimeframePicker";
 import { UniverseFilterPanel, type V2UniverseView } from "./UniverseFilterPanel";
+import { BacktestSection } from "./backtest/BacktestSection";
 
 const GOALS = [
   { id: "min_variance", label: "Lowest risk", detail: "Minimum variance - the steadiest mix." },
@@ -689,16 +690,42 @@ export function OptimizeBuilder() {
       )}
 
       {frontier && (
-        <FrontierResults
-          frontier={frontier}
-          goalId={goalId}
-          selectedIndex={frontierIndex}
-          onSelect={setFrontierIndex}
-          onUse={handleUsePortfolio}
-          onOpenDetail={setDetailSymbol}
-          dropped={universeResult?.dropped ?? []}
-          sectorByTicker={v2View.sectorByTicker}
-        />
+        <>
+          <FrontierResults
+            frontier={frontier}
+            goalId={goalId}
+            selectedIndex={frontierIndex}
+            onSelect={setFrontierIndex}
+            onUse={handleUsePortfolio}
+            onOpenDetail={setDetailSymbol}
+            dropped={universeResult?.dropped ?? []}
+            sectorByTicker={v2View.sectorByTicker}
+          />
+          <BacktestSection
+            symbols={frontier.symbols}
+            start={ranWindow?.start ?? resolved.start}
+            end={ranWindow?.end ?? resolved.end}
+            goalId={goalId}
+            maxWeight={feasibleMaxWeight(
+              frontier.symbols.length,
+              showAdvanced && maxWeightPercent !== ""
+                ? Number(maxWeightPercent) / 100
+                : defaultMaxWeight(frontier.symbols.length),
+            ).value}
+            maxSectorWeight={
+              showAdvanced && maxSectorPct.trim() !== ""
+                ? Number(maxSectorPct) / 100
+                : null
+            }
+            sectors={
+              Object.keys(v2View.sectorByTicker).length > 0
+                ? v2View.sectorByTicker
+                : null
+            }
+            targetWeights={frontier.frontier[frontierIndex]?.weights ?? {}}
+            returnsMatrix={universeResult?.returns_matrix}
+          />
+        </>
       )}
 
       <TickerDetailDrawer

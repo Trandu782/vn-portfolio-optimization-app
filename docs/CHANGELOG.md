@@ -6,6 +6,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Out-of-Sample Backtesting (Beta, Optimize Tab — All V2 Universe)**:
+  - Removed the `VN100`-only gate in `POST /api/v1/backtest` and `BacktestSection.tsx` (eliminating the mount-time `/api/v1/v2/universe?index=VN100` fetch); backtesting now supports any known HOSE, HNX, or UPCoM stock from the V2 universe, with sub-window zero-variance exclusion in `core.backtest._sim.solve_strategy_weights`.
+  - Updated `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, and `.clinerules/01-project-rules.md` to authorize `core.backtest` (pure `numpy`, `pandas`, `scipy`, `pydantic`).
+  - Added `packages/core/core/backtest/` (`chronological_split`, `walk_forward`, `block_bootstrap`, `_sim.py`, `interfaces.py`) with continuous daily weight drift, Vietnamese brokerage fee + 0.1% sell tax accounting, per-window >= 60-day eligibility, solver fallback, and survivorship-bias warnings, plus unit tests in `packages/core/tests/backtest/`.
+  - Added `GET /api/v1/backtest/options` and `POST /api/v1/backtest` in `apps/api/app/api/v1/backtest/` with VN100-only membership validation, `precomputed_returns` zero-DB fast path, bounded benchmark cache, rate-limiting in `apps/api/app/security.py`, and integration tests in `apps/api/tests/backtest/`.
+  - Added `apps/web/lib/backtest/` (`client.ts`, `glossary.ts`, `helpers.ts`, `backtest.test.ts`) and `apps/web/components/backtest/` (`BacktestSection`, `MethodDetailDropdown`, `BacktestPortfoliosCard`, `BacktestControls`, `BacktestEquityChart`, `BacktestDrawdownChart`, `BacktestComparisonTable`, `BootstrapFanChart`) mounted under `OptimizeBuilder.tsx` with `InfoTip` tooltips, expandable `"Detail"` method guides (`Purpose`, `How to use`, `Simple example`), read-only `"Portfolios tested in this backtest"` weight tables/timeline/sector breakdown, Net/Gross toggle, and VN100 filter helper.
 - **UI/UX Redesign (Unslop)**:
   - Introduced semantic Graphite design tokens (light/dark) in `apps/web/app/globals.css` and `apps/web/tailwind.config.ts`, self-hosted `IBM Plex Sans` & `IBM Plex Mono` via `next/font/google`, and added `viewportFit: "cover"` + safe-area/touch-target iOS ergonomics in `apps/web/app/layout.tsx`.
   - Added shared UI primitives (`Button`, `Card`, `Badge`, `Field`, `Icons`) in `apps/web/components/ui/` and widened the layout shell to `max-w-[1440px]` with a `56px` sticky `Nav` and mobile menu drawer.

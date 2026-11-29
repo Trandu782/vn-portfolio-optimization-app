@@ -23,6 +23,7 @@ RATE_WINDOW_SECONDS = 60.0
 
 _COMPUTE_PATHS = frozenset(
     {
+        "/api/v1/backtest",
         "/api/v1/optimize/frontier",
         "/api/v1/optimize",
         "/api/v1/risk",

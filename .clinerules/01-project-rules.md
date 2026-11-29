@@ -10,15 +10,15 @@ Purpose: personal portfolio optimizer for Vietnamese stocks (HOSE, HNX, UPCoM). 
 - docs/: ARCHITECTURE.md, EXTENDING.md, ROADMAP.md, CHANGELOG.md, adr/ for decisions.
 
 ## Extension rules (most important)
-- Every variable concept is an interface plus a registry: DataProvider, ReturnEstimator (sample mean), CovarianceEstimator (sample covariance), Objective, Constraint, RiskMetric, CostModel, RebalancePolicy, UniverseFilter.
+- Every variable concept is an interface plus a registry: DataProvider, ReturnEstimator (sample mean), CovarianceEstimator (sample covariance), Objective, Constraint, RiskMetric, CostModel, RebalancePolicy, UniverseFilter, BacktestMethod.
 - Adding a feature = one new file implementing the interface + one registration. Never add a variant by editing an if/else or switch chain.
 - Each registry entry exposes id, display name, description and a Pydantic parameter schema. The API publishes these so the UI renders options from the API instead of hardcoding them.
 - Deferred features (docs/ROADMAP.md) get their extension point ready but are NOT implemented.
 - Data providers must work anonymously: no registration, API key, token or login for any data source. If an endpoint starts requiring one, fail with a clear error and fail over to the next provider. The default failover order is `PROVIDER_ORDER=kbs,vci,dnse,tcbs,ssi_iboard` (KBS first); a small built-in symbol/VN30 seed may only be used when every live provider fails on an empty database.
 
 ## Scope
-- Only CFA Level 1/2 methods: mean, variance, covariance, correlation, beta, Sharpe, Treynor, Jensen's alpha, maximum drawdown, historical VaR, minimum-variance and tangency (maximum-Sharpe) portfolios, the efficient frontier, plus equal weight and inverse volatility.
-- Removed in V1.1 and not reintroduced without a roadmap change: Ledoit-Wolf/EWMA estimators, risk parity, Euler risk contribution, CVaR, max-holdings and ADV-cap constraints, Monte Carlo simulators and their modes, the walk-forward backtest, rebalance schedules/slippage/lookback, and the standalone Universe and Simulation pages.
+- Only CFA Level 1/2 methods: mean, variance, covariance, correlation, beta, Sharpe, Treynor, Jensen's alpha, maximum drawdown, historical VaR, minimum-variance and tangency (maximum-Sharpe) portfolios, the efficient frontier, plus equal weight and inverse volatility, and Out-of-Sample Backtesting (Chronological Split, Walk-Forward, Stationary Block Bootstrap — VN100 Beta under Optimize).
+- Removed in V1.1 and not reintroduced without a roadmap change: Ledoit-Wolf/EWMA estimators, risk parity, Euler risk contribution, CVaR, max-holdings and ADV-cap constraints, multivariate Student-t Monte Carlo, and the standalone Universe and Simulation pages.
 
 ## Code standards
 - Python 3.12, full type hints, Pydantic v2 for every API and domain schema, ruff and mypy clean.
