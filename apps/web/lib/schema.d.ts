@@ -1088,6 +1088,8 @@ export interface components {
             params?: {
                 [key: string]: unknown;
             };
+            /** Portfolio Label */
+            portfolio_label?: string | null;
             precomputed_returns?: components["schemas"]["PrecomputedReturnsPayload"] | null;
             /** Sectors */
             sectors?: {
@@ -1269,6 +1271,11 @@ export interface components {
             method_name: string;
             /** Num Paths */
             num_paths: number;
+            /**
+             * Portfolio Label
+             * @default Selected Mix
+             */
+            portfolio_label: string;
             /** Seed */
             seed: number | null;
             sharpe: components["schemas"]["BootstrapStatSummaryResponse"];

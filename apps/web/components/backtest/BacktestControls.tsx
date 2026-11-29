@@ -92,6 +92,7 @@ export function BacktestControls({
   onRun,
   loading,
   disabled,
+  bootstrapSubtitle,
 }: {
   methodId: BacktestMethodId;
   values: BacktestControlValues;
@@ -101,6 +102,7 @@ export function BacktestControls({
   onRun: () => void;
   loading: boolean;
   disabled: boolean;
+  bootstrapSubtitle?: string;
 }) {
   return (
     <div className="space-y-4 rounded-lg border border-hairline bg-raised/50 p-4">
@@ -280,7 +282,8 @@ export function BacktestControls({
           </div>
         ) : (
           <span className="text-xs text-fg-muted">
-            Resamples your selected Frontier portfolio vs Equal Weight (1/N)
+            {bootstrapSubtitle ??
+              "Resamples your selected Frontier portfolio vs Equal Weight (1/N)"}
           </span>
         )}
 

@@ -87,6 +87,7 @@ class BacktestRequest(BaseModel):
     settings: UserSettings | None = None
     precomputed_returns: PrecomputedReturnsPayload | None = None
     target_weights: dict[TickerSymbol, FiniteFloat] | None = None
+    portfolio_label: str | None = Field(default=None, max_length=60)
 
 
 class BacktestMetricsResponse(BaseModel):
@@ -184,3 +185,4 @@ class BootstrapResponse(BaseModel):
     symbols: list[str] = Field(default_factory=list)
     target_weights: dict[str, float] = Field(default_factory=dict)
     equal_weights: dict[str, float] = Field(default_factory=dict)
+    portfolio_label: str = "Selected Mix"

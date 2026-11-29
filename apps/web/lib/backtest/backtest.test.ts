@@ -10,7 +10,11 @@ import {
   buildSectorAllocationRows,
   buildWeightTimelineData,
   clampBoundedInt,
+  equalSplitWeightRows,
+  normalizeWeightRowsTo100,
   resolveBoundedInt,
+  rowsFromWeightsMap,
+  validateCustomWeightRows,
 } from "./helpers.ts";
 import {
   type BacktestResponse,
@@ -135,6 +139,7 @@ describe("backtest helpers", () => {
         risk_free_rate: 0.03,
       },
       used_precomputed_returns: true,
+      portfolio_label: "Selected Mix (w*)",
     };
     const msg = buildBootstrapTakeaway(boot);
     assert.match(msg, /64%/);
@@ -237,5 +242,63 @@ describe("backtest numeric bounds", () => {
     assert.equal(clampBoundedInt(Number.POSITIVE_INFINITY, BACKTEST_NUMERIC_BOUNDS.expectedBlockLength), 20);
     assert.equal(clampBoundedInt(19.6, BACKTEST_NUMERIC_BOUNDS.horizonDays), 20);
     assert.equal(clampBoundedInt(5000, BACKTEST_NUMERIC_BOUNDS.horizonDays), 1260);
+  });
+});
+
+describe("custom stress-test weight helpers", () => {
+  it("validates weights within 99.5%-100.5% tolerance and excludes 0% rows from activeSymbols", () => {
+    const valid = validateCustomWeightRows([
+      { symbol: "FPT", weight_percent: 50.2 },
+      { symbol: "VNM", weight_percent: 50.0 },
+      { symbol: "ACB", weight_percent: 0 },
+    ]);
+    assert.equal(valid.valid, true);
+    assert.deepEqual(valid.activeSymbols, ["FPT", "VNM"]);
+    assert.ok(Math.abs(valid.normalizedTargetWeights.FPT - 50.2 / 100.2) < 1e-9);
+    assert.equal(valid.normalizedTargetWeights.ACB, undefined);
+
+    const tooLow = validateCustomWeightRows([
+      { symbol: "FPT", weight_percent: 50 },
+      { symbol: "VNM", weight_percent: 49.4 },
+    ]);
+    assert.equal(tooLow.valid, false);
+    assert.ok(tooLow.error?.includes("99.4%"));
+  });
+
+  it("rejects more than 30 active tickers", () => {
+    const rows = Array.from({ length: 31 }, (_, i) => ({
+      symbol: `S${i + 1}`,
+      weight_percent: 100 / 31,
+    }));
+    const res = validateCustomWeightRows(rows, 30);
+    assert.equal(res.valid, false);
+    assert.ok(res.error?.includes("maximum allowed is 30"));
+  });
+
+  it("normalizes weights to exact 100.00% and computes clean equal splits", () => {
+    const normalized = normalizeWeightRowsTo100([
+      { symbol: "FPT", weight_percent: 30 },
+      { symbol: "VNM", weight_percent: 30 },
+      { symbol: "ACB", weight_percent: 0 },
+    ]);
+    assert.deepEqual(normalized, [
+      { symbol: "FPT", weight_percent: 50 },
+      { symbol: "VNM", weight_percent: 50 },
+      { symbol: "ACB", weight_percent: 0 },
+    ]);
+
+    const split = equalSplitWeightRows(["FPT", "VNM", "ACB"]);
+    const sum = split.reduce((acc, r) => acc + r.weight_percent, 0);
+    assert.equal(Math.round(sum * 100) / 100, 100);
+    assert.equal(split[0].weight_percent, 33.34);
+  });
+
+  it("converts weight maps into sorted percentage rows omitting zero entries", () => {
+    const rows = rowsFromWeightsMap({ ACB: 0.2, FPT: 0.5, VNM: 0.3, HPG: 0 });
+    assert.deepEqual(rows, [
+      { symbol: "FPT", weight_percent: 50 },
+      { symbol: "VNM", weight_percent: 30 },
+      { symbol: "ACB", weight_percent: 20 },
+    ]);
   });
 });

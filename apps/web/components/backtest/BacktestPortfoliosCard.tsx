@@ -57,17 +57,22 @@ export function BacktestPortfoliosCard({
   result,
   goalId,
   sectors,
+  isCustomPortfolio = false,
 }: {
   result: BacktestApiResponse;
   goalId: string;
   sectors: Record<string, string> | null;
+  isCustomPortfolio?: boolean;
 }) {
   const [hideZero, setHideZero] = useState(true);
   const [snapshotMode, setSnapshotMode] = useState<string>("latest");
   const [timelineGoalId, setTimelineGoalId] = useState<string>(goalId);
 
   const methodId = result.method_id as BacktestMethodId;
-  const subtitle = PORTFOLIOS_USED_COPY.subtitles[methodId] ?? "";
+  const subtitle =
+    result.kind === "bootstrap" && isCustomPortfolio
+      ? "Your fixed custom weights tested side-by-side against Equal Weight (1/N) across its active tickers."
+      : (PORTFOLIOS_USED_COPY.subtitles[methodId] ?? "");
 
   const isWalkForward = result.kind === "backtest" && result.method_id === "walk_forward";
   const rebalanceDates = useMemo(
@@ -79,7 +84,11 @@ export function BacktestPortfoliosCard({
   const columns: PortfolioWeightColumn[] = useMemo(() => {
     if (result.kind === "bootstrap") {
       return [
-        { id: "target", label: "Selected Mix (w*)", weights: result.target_weights ?? {} },
+        {
+          id: "target",
+          label: result.portfolio_label || "Selected Mix (w*)",
+          weights: result.target_weights ?? {},
+        },
         { id: "equal_weight", label: "Equal Weight (1/N)", weights: result.equal_weights ?? {} },
       ];
     }
@@ -302,7 +311,12 @@ export function BacktestPortfoliosCard({
                   <th key={col.id} className={`${tableHeaderCellClass} text-right`}>
                     <span className="inline-flex items-center justify-end gap-1.5">
                       {col.label}
-                      {isGoal && <Badge tone="accent">Your Goal</Badge>}
+                      {isGoal &&
+                        (isCustomPortfolio && result.kind === "bootstrap" ? (
+                          <Badge tone="neutral">Custom</Badge>
+                        ) : (
+                          <Badge tone="accent">Your Goal</Badge>
+                        ))}
                     </span>
                   </th>
                 );

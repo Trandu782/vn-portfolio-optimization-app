@@ -125,6 +125,23 @@ def run_block_bootstrap(
         raise BacktestError("target_weights must have a positive sum for block bootstrap.")
     w_star /= w_sum
 
+    warnings: list[str] = [SURVIVORSHIP_BIAS_WARNING]
+    for j, sym in enumerate(clean_symbols):
+        if w_star[j] <= 0.0:
+            continue
+        finite_count = int(np.sum(np.isfinite(returns[:, j])))
+        if finite_count < MIN_BOOTSTRAP_OBSERVATIONS:
+            raise BacktestError(
+                f"Insufficient return history for {sym} in selected window "
+                f"({finite_count} valid days; need at least {MIN_BOOTSTRAP_OBSERVATIONS})."
+            )
+        if finite_count < n_days:
+            missing_days = n_days - finite_count
+            warnings.append(
+                f"{sym} has {missing_days} missing trading days in this window "
+                "(treated as 0% return on missing days)."
+            )
+
     w_eq = np.full(n_assets, 1.0 / float(n_assets), dtype=np.float64)
 
     # Clean returns for linear combination (missing days treated as 0.0 return)
@@ -191,7 +208,7 @@ def run_block_bootstrap(
         volatility=_stat_summary(vol_star),
         max_drawdown=_stat_summary(max_dd_star),
         win_rate_vs_equal_weight=win_rate,
-        warnings=(SURVIVORSHIP_BIAS_WARNING,),
+        warnings=tuple(warnings),
         symbols=clean_symbols,
         target_weights=weights_dict(clean_symbols, w_star),
         equal_weights=weights_dict(clean_symbols, w_eq),

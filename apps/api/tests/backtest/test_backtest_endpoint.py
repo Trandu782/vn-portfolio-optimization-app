@@ -268,3 +268,59 @@ def test_backtest_short_window_returns_422(client: TestClient) -> None:
         },
     )
     assert res.status_code == 422
+
+
+def test_block_bootstrap_custom_label_and_validation(client: TestClient) -> None:
+    res = client.post(
+        "/api/v1/backtest",
+        json={
+            "symbols": ["AAA", "ZZZ"],
+            "start": START.isoformat(),
+            "end": END.isoformat(),
+            "method_id": "block_bootstrap",
+            "params": {
+                "num_paths": 120,
+                "expected_block_length": 15,
+                "horizon_days": 60,
+                "seed": 9,
+            },
+            "target_weights": {"AAA": 0.65, "ZZZ": 0.35},
+            "portfolio_label": "Custom Core",
+        },
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["kind"] == "bootstrap"
+    assert body["portfolio_label"] == "Custom Core"
+    assert body["used_precomputed_returns"] is False
+    assert body["symbols"] == ["AAA", "ZZZ"]
+
+    neg_res = client.post(
+        "/api/v1/backtest",
+        json={
+            "symbols": ["AAA", "BBB"],
+            "start": START.isoformat(),
+            "end": END.isoformat(),
+            "method_id": "block_bootstrap",
+            "target_weights": {"AAA": -0.2, "BBB": 1.2},
+        },
+    )
+    assert neg_res.status_code == 422
+
+    # Missing DB price bars for a known symbol should fail loudly with 422
+    with session_scope(data_pkg.get_context().session_factory) as session:
+        SqlSymbolRepository(session).upsert(
+            SymbolInfo(code="EMPTY", exchange="HOSE", type="stock", source="test")
+        )
+    missing_bars_res = client.post(
+        "/api/v1/backtest",
+        json={
+            "symbols": ["AAA", "EMPTY"],
+            "start": START.isoformat(),
+            "end": END.isoformat(),
+            "method_id": "block_bootstrap",
+            "target_weights": {"AAA": 0.5, "EMPTY": 0.5},
+        },
+    )
+    assert missing_bars_res.status_code == 422
+    assert "EMPTY" in missing_bars_res.json()["detail"]

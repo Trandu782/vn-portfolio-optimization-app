@@ -15,7 +15,7 @@ mix you chose:
 | **P&L** | Unrealized profit and loss from holdings plus average cost alone, net of the sell tax and your brokerage fee, with a per-stock breakdown. |
 | **Optimize** | Pick stocks (seeded from the portfolio, VN30, or V2 sector/index/liquidity filters), money, a timeframe (6M, 1Y, 2Y, 3Y, 5Y, Max or a custom range) and one of three plain goals. Shows the Monte Carlo cloud, the exact efficient frontier, the minimum-variance and maximum-Sharpe points and your current portfolio, with an interactive chart, a risk slider, "Use this portfolio", and the V3 **Out-of-Sample Backtesting (Beta)** section. |
 | **Sector** | Compare ICB level-2 sector returns, beta, R², volatility and correlation against a benchmark (Market sub-tab), and inspect a ticker's TTM ratios against its sector peers (Fundamentals sub-tab). |
-| **Risk** | Volatility, beta, Sharpe, Treynor, Jensen's alpha, maximum drawdown and historical VaR for the current, optimized, equal-weight and benchmark portfolios over its own timeframe, plus interactive performance and drawdown charts and a hoverable correlation heatmap. |
+| **Risk** | Volatility, beta, Sharpe, Treynor, Jensen's alpha, maximum drawdown and historical VaR for the current, optimized, equal-weight and benchmark portfolios over its own timeframe, plus interactive performance and drawdown charts, a hoverable correlation heatmap, and a standalone **Stress-Test Resampling** (`v3.0.1`) section for any custom portfolio. |
 | **Rebalance** | Target weights start from the optimized mix (or the current weights) and stay editable; the page returns a lot-rounded order list with costs, using the `full` or `threshold_band` policy. |
 | **Settings** | Your brokerage fee rate and risk-free rate, sent with every calculation and stored in the browser. |
 
@@ -114,6 +114,14 @@ powered by `packages/core/core/backtest/` (pure `numpy`, `pandas`, `scipy`, and
   warnings. Includes equity/drawdown charts, a strategy comparison table,
   expandable `"Detail"` method guides and a read-only
   `"Portfolios tested in this backtest"` breakdown.
+- **Flexible Portfolio Stress-Test Resampling (v3.0.1)** — Adds a standalone
+  **Stress-Test Resampling** section on `/risk` (no Optimize run required) and a
+  **Frontier Mix** vs **Custom Portfolio** toggle in the Block Bootstrap tab on
+  `/optimize`. Features a reusable weight editor with ticker autocomplete, CSV
+  import, quick-fill presets (**Current Portfolio**, **Saved Portfolios**,
+  **Optimized/Frontier Mix**, **Equal Split 1/N**), `±0.5%` weight-sum
+  validation with one-click normalization, persisted draft state across tabs
+  (`APP_STORAGE_SCHEMA_VERSION = 5`), and per-symbol finite history validation.
 
 ## Layout
 

@@ -2,6 +2,7 @@
  * Pure payload & chart-data helpers for out-of-sample backtesting (Node-testable).
  */
 
+import type { StressTestTargetRow } from "../app-store.ts";
 import type { components } from "../schema";
 
 import type {
@@ -281,4 +282,150 @@ export function resolveBoundedInt(raw: string, spec: NumericBoundSpec): number {
     return spec.defaultValue;
   }
   return clampBoundedInt(Number(raw), spec);
+}
+
+export const CUSTOM_WEIGHT_SUM_TOLERANCE = 0.5;
+
+export function sumWeightPercents(rows: ReadonlyArray<Pick<StressTestTargetRow, "weight_percent">>): number {
+  let total = 0;
+  for (const row of rows) {
+    if (Number.isFinite(row.weight_percent) && row.weight_percent > 0) {
+      total += row.weight_percent;
+    }
+  }
+  return total;
+}
+
+export interface CustomWeightValidation {
+  valid: boolean;
+  sumPercent: number;
+  activeSymbols: string[];
+  normalizedTargetWeights: Record<string, number>;
+  error: string | null;
+}
+
+export function validateCustomWeightRows(
+  rows: ReadonlyArray<StressTestTargetRow>,
+  maxStocks = 30,
+): CustomWeightValidation {
+  let sumPercent = 0;
+  for (const row of rows) {
+    if (!Number.isFinite(row.weight_percent) || row.weight_percent < 0) {
+      return {
+        valid: false,
+        sumPercent: 0,
+        activeSymbols: [],
+        normalizedTargetWeights: {},
+        error: `Invalid weight for ${row.symbol || "row"}: weights must be 0% or higher.`,
+      };
+    }
+    sumPercent += row.weight_percent;
+  }
+
+  const activeRows = rows.filter((r) => r.weight_percent > 0);
+  const activeSymbols = activeRows.map((r) => r.symbol.trim().toUpperCase()).filter(Boolean);
+
+  if (activeSymbols.length === 0) {
+    return {
+      valid: false,
+      sumPercent,
+      activeSymbols: [],
+      normalizedTargetWeights: {},
+      error: "Add at least one ticker with weight above 0%.",
+    };
+  }
+
+  if (activeSymbols.length > maxStocks) {
+    return {
+      valid: false,
+      sumPercent,
+      activeSymbols,
+      normalizedTargetWeights: {},
+      error: `Too many active tickers (${activeSymbols.length}); maximum allowed is ${maxStocks}.`,
+    };
+  }
+
+  if (Math.abs(sumPercent - 100) > CUSTOM_WEIGHT_SUM_TOLERANCE) {
+    return {
+      valid: false,
+      sumPercent,
+      activeSymbols,
+      normalizedTargetWeights: {},
+      error: `Weights sum to ${sumPercent.toFixed(1)}% (must be between ${(100 - CUSTOM_WEIGHT_SUM_TOLERANCE).toFixed(1)}% and ${(100 + CUSTOM_WEIGHT_SUM_TOLERANCE).toFixed(1)}%).`,
+    };
+  }
+
+  const normalizedTargetWeights: Record<string, number> = {};
+  for (const row of activeRows) {
+    const sym = row.symbol.trim().toUpperCase();
+    normalizedTargetWeights[sym] = (normalizedTargetWeights[sym] ?? 0) + row.weight_percent / sumPercent;
+  }
+
+  return {
+    valid: true,
+    sumPercent,
+    activeSymbols,
+    normalizedTargetWeights,
+    error: null,
+  };
+}
+
+export function normalizeWeightRowsTo100(
+  rows: ReadonlyArray<StressTestTargetRow>,
+): StressTestTargetRow[] {
+  const total = sumWeightPercents(rows);
+  if (total <= 0) {
+    return rows.map((r) => ({ ...r }));
+  }
+
+  let largestIdx = -1;
+  let largestVal = -1;
+  const scaled = rows.map((row, idx) => {
+    const pct = row.weight_percent > 0 ? Math.round((row.weight_percent / total) * 10000) / 100 : 0;
+    if (pct > largestVal) {
+      largestVal = pct;
+      largestIdx = idx;
+    }
+    return { ...row, weight_percent: pct };
+  });
+
+  if (largestIdx >= 0) {
+    const roundedSum = scaled.reduce((acc, r) => acc + r.weight_percent, 0);
+    const diff = Math.round((100 - roundedSum) * 100) / 100;
+    if (diff !== 0) {
+      scaled[largestIdx] = {
+        ...scaled[largestIdx],
+        weight_percent: Math.max(0, Math.round((scaled[largestIdx].weight_percent + diff) * 100) / 100),
+      };
+    }
+  }
+
+  return scaled;
+}
+
+export function equalSplitWeightRows(symbols: ReadonlyArray<string>): StressTestTargetRow[] {
+  const clean = symbols.map((s) => s.trim().toUpperCase()).filter(Boolean);
+  const n = clean.length;
+  if (n === 0) return [];
+  const base = Math.floor((10000 / n)) / 100;
+  const rows = clean.map((symbol) => ({ symbol, weight_percent: base }));
+  const currentSum = rows.reduce((acc, r) => acc + r.weight_percent, 0);
+  const residue = Math.round((100 - currentSum) * 100) / 100;
+  if (residue !== 0) {
+    rows[0] = {
+      ...rows[0],
+      weight_percent: Math.round((rows[0].weight_percent + residue) * 100) / 100,
+    };
+  }
+  return rows;
+}
+
+export function rowsFromWeightsMap(weights: Record<string, number>): StressTestTargetRow[] {
+  const entries = Object.entries(weights)
+    .filter(([, w]) => Number.isFinite(w) && w > 1e-6)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return entries.map(([symbol, w]) => ({
+    symbol: symbol.trim().toUpperCase(),
+    weight_percent: Math.round(w * 10000) / 100,
+  }));
 }

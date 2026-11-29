@@ -705,6 +705,18 @@
             "title": "Params",
             "type": "object"
           },
+          "portfolio_label": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Label"
+          },
           "precomputed_returns": {
             "anyOf": [
               {
@@ -1195,6 +1207,11 @@
           "num_paths": {
             "title": "Num Paths",
             "type": "integer"
+          },
+          "portfolio_label": {
+            "default": "Selected Mix",
+            "title": "Portfolio Label",
+            "type": "string"
           },
           "seed": {
             "anyOf": [

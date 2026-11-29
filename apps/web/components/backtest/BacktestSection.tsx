@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { InfoTip } from "@/components/InfoTip";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { useAppStore } from "@/lib/app-store-context";
 import {
   type BacktestApiResponse,
   type UniverseReturnsMatrix,
@@ -19,7 +20,11 @@ import {
   buildBacktestTakeaway,
   buildBootstrapTakeaway,
 } from "@/lib/backtest/glossary";
-import { BACKTEST_NUMERIC_BOUNDS, clampBoundedInt } from "@/lib/backtest/helpers";
+import {
+  BACKTEST_NUMERIC_BOUNDS,
+  clampBoundedInt,
+  validateCustomWeightRows,
+} from "@/lib/backtest/helpers";
 
 import { BacktestComparisonTable } from "./BacktestComparisonTable";
 import { type BacktestControlValues, BacktestControls } from "./BacktestControls";
@@ -27,6 +32,7 @@ import { BacktestDrawdownChart } from "./BacktestDrawdownChart";
 import { BacktestEquityChart } from "./BacktestEquityChart";
 import { BacktestPortfoliosCard } from "./BacktestPortfoliosCard";
 import { BootstrapFanChart } from "./BootstrapFanChart";
+import { CustomWeightsEditor } from "./CustomWeightsEditor";
 import { MethodDetailDropdown } from "./MethodDetailDropdown";
 
 interface BacktestSectionProps {
@@ -63,7 +69,9 @@ export function BacktestSection({
   targetWeights,
   returnsMatrix,
 }: BacktestSectionProps) {
+  const { stressTestPortfolio, setStressTestPortfolio } = useAppStore();
   const [methodId, setMethodId] = useState<BacktestMethodId>("chronological_split");
+  const [portfolioSource, setPortfolioSource] = useState<"frontier" | "custom">("frontier");
   const [showMethodDetail, setShowMethodDetail] = useState(false);
   const [controls, setControls] = useState<BacktestControlValues>(DEFAULT_CONTROLS);
   const [costMode, setCostMode] = useState<CostMode>("net");
@@ -73,22 +81,33 @@ export function BacktestSection({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isCustomBootstrap =
+    methodId === "block_bootstrap" && portfolioSource === "custom";
+  const customValidation = useMemo(
+    () => validateCustomWeightRows(stressTestPortfolio.rows),
+    [stressTestPortfolio.rows],
+  );
+
   const currentSignature = JSON.stringify({
-    symbols,
+    symbols: isCustomBootstrap ? customValidation.activeSymbols : symbols,
     start,
     end,
     maxWeight,
     maxSectorWeight,
+    portfolioSource: methodId === "block_bootstrap" ? portfolioSource : "frontier",
+    customWeights: isCustomBootstrap ? customValidation.normalizedTargetWeights : null,
   });
   const isOutdated =
     result !== null && lastRunSignature !== null && lastRunSignature !== currentSignature;
 
   async function handleRun() {
-    if (symbols.length === 0) return;
+    const runSymbols = isCustomBootstrap ? customValidation.activeSymbols : symbols;
+    if (runSymbols.length === 0) return;
+    if (isCustomBootstrap && !customValidation.valid) return;
     setLoading(true);
     setError(null);
     try {
-      const precomputed = buildPrecomputedReturns(returnsMatrix, symbols);
+      const precomputed = buildPrecomputedReturns(returnsMatrix, runSymbols);
       const sanitizedControls: BacktestControlValues = {
         ...controls,
         lookbackDays: clampBoundedInt(
@@ -136,17 +155,28 @@ export function BacktestSection({
       }
 
       const response = await runBacktest({
-        symbols,
+        symbols: runSymbols,
         start,
         end,
         method_id: methodId,
         params,
-        max_weight: maxWeight,
-        max_sector_weight: maxSectorWeight,
+        max_weight: isCustomBootstrap ? 1.0 : maxWeight,
+        max_sector_weight: isCustomBootstrap ? null : maxSectorWeight,
         sectors,
         benchmark: "VNINDEX",
         precomputed_returns: precomputed,
-        target_weights: methodId === "block_bootstrap" ? targetWeights : null,
+        target_weights:
+          methodId === "block_bootstrap"
+            ? isCustomBootstrap
+              ? customValidation.normalizedTargetWeights
+              : targetWeights
+            : null,
+        portfolio_label:
+          methodId === "block_bootstrap"
+            ? isCustomBootstrap
+              ? stressTestPortfolio.sourceLabel
+              : "Frontier Mix (w*)"
+            : null,
       });
       setResult(response);
       setLastRunSignature(currentSignature);
@@ -211,6 +241,51 @@ export function BacktestSection({
         onToggle={() => setShowMethodDetail((prev) => !prev)}
       />
 
+      {methodId === "block_bootstrap" && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-fg-secondary">
+              Portfolio to stress-test
+            </span>
+            <div className="inline-flex rounded-md border border-hairline bg-surface p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setPortfolioSource("frontier")}
+                className={`rounded px-3 py-1 font-medium transition-colors ${
+                  portfolioSource === "frontier"
+                    ? "bg-accent text-white"
+                    : "text-fg-secondary hover:text-fg"
+                }`}
+              >
+                Frontier Mix
+              </button>
+              <button
+                type="button"
+                onClick={() => setPortfolioSource("custom")}
+                className={`rounded px-3 py-1 font-medium transition-colors ${
+                  portfolioSource === "custom"
+                    ? "bg-accent text-white"
+                    : "text-fg-secondary hover:text-fg"
+                }`}
+              >
+                Custom Portfolio
+              </button>
+            </div>
+          </div>
+
+          {portfolioSource === "custom" && (
+            <CustomWeightsEditor
+              value={stressTestPortfolio}
+              onChange={setStressTestPortfolio}
+              sectors={sectors}
+              optimizedWeights={targetWeights}
+              optimizedLabel="Frontier Mix"
+              disabled={loading}
+            />
+          )}
+        </div>
+      )}
+
       <BacktestControls
         methodId={methodId}
         values={controls}
@@ -219,7 +294,12 @@ export function BacktestSection({
         onCostModeChange={setCostMode}
         onRun={handleRun}
         loading={loading}
-        disabled={symbols.length === 0}
+        disabled={isCustomBootstrap ? !customValidation.valid : symbols.length === 0}
+        bootstrapSubtitle={
+          isCustomBootstrap
+            ? "Resamples your Custom Portfolio vs Equal Weight (1/N) across its active tickers"
+            : undefined
+        }
       />
 
       {error && (
@@ -269,6 +349,11 @@ export function BacktestSection({
             result={result}
             goalId={goalId}
             sectors={sectors}
+            isCustomPortfolio={
+              result.kind === "bootstrap" &&
+              result.portfolio_label !== "Frontier Mix (w*)" &&
+              result.portfolio_label !== "Selected Mix (w*)"
+            }
           />
 
           {result.warnings.length > 0 && (

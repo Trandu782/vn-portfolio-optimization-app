@@ -32,6 +32,7 @@ import { useUniverse } from "@/lib/universe-context";
 import { CorrelationHeatmap } from "./charts/CorrelationHeatmap";
 import { DrawdownChart } from "./charts/DrawdownChart";
 import { PerformanceChart } from "./charts/PerformanceChart";
+import { StressTestSection } from "./backtest/StressTestSection";
 import { TimeframePicker } from "./TimeframePicker";
 
 type SubjectId = "current" | "optimized" | "equal_weight" | "benchmark";
@@ -301,6 +302,12 @@ export function RiskCalculator() {
           )}
         </>
       )}
+
+      <StressTestSection
+        start={resolved.start}
+        end={resolved.end}
+        windowError={windowError}
+      />
     </section>
   );
 }

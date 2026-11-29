@@ -76,7 +76,7 @@ export const METHOD_DETAILS: Record<BacktestMethodId, MethodDetailContent> = {
     purpose:
       "History only happened one way. Instead of assuming stock returns follow a neat textbook bell curve, this test builds 1,000 alternative market timelines from real Vietnamese market chunks—keeping real-world crash streaks and moments when all stocks fall together—so you can see your median expectation and 5th-percentile worst-case risk.",
     usage:
-      "First click Find my portfolio and pick a mix on the Efficient Frontier slider (or a Goal). Then run this test with 1,000 paths and the default 20-day average block length (~1 trading month). Check the 5th-percentile worst Max Drawdown (to see if you could stomach a bad year) and Win rate vs 1/N (how often your mix beats a simple equal split).",
+      "Test either a Frontier mix from Optimize or any custom portfolio weights on the Risk or Optimize pages. Run with 1,000 paths and the default 20-day average block length (~1 trading month). Check the 5th-percentile worst Max Drawdown (to see if you could stomach a bad year) and Win rate vs 1/N (how often your mix beats a simple equal split).",
     example:
       "Think of shuffling weather weeks instead of individual random days. If you shuffle single days at random, a 2-week typhoon vanishes into sunny days. Instead, this test grabs random multi-week historical blocks (averaging 20 days long) across all your selected stocks at the same time—so if stocks crashed together during a bad month, that realistic stress stays intact—and stitches 1,000 synthetic 1-year futures to test your selected portfolio.",
   },
@@ -220,9 +220,10 @@ export function buildBacktestTakeaway(
 
 export function buildBootstrapTakeaway(result: BootstrapResponse): string {
   const winPct = Math.round(result.win_rate_vs_equal_weight * 100);
+  const label = result.portfolio_label?.trim() || "your selected mix";
   return (
     `Across ${result.num_paths.toLocaleString()} simulated ${result.horizon_days}-day paths, ` +
-    `your selected mix had a median return of ${pct(result.cagr.p50)}/yr ` +
+    `${label} had a median return of ${pct(result.cagr.p50)}/yr ` +
     `(5th–95th range: ${pct(result.cagr.p5)} to ${pct(result.cagr.p95)}) ` +
     `and beat Equal Weight (1/N) on Sharpe ratio in ${winPct}% of paths.`
   );

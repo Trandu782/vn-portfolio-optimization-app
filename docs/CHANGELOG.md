@@ -6,6 +6,11 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Flexible Portfolio Stress-Test Resampling (Block Bootstrap)**:
+  - Added per-symbol finite history validation (`MIN_BOOTSTRAP_OBSERVATIONS = 30`) and partial-history warnings in `core.backtest.block_bootstrap.run_block_bootstrap`.
+  - Added `portfolio_label` and negative/empty `target_weights` validation to `POST /api/v1/backtest` (`BacktestRequest` / `BootstrapResponse`), and regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`.
+  - Bumped `APP_STORAGE_SCHEMA_VERSION` to `5` in `apps/web/lib/app-store.ts` (migrating v1–v4 stores) to persist `stressTestPortfolio` across `/risk` and `/optimize`.
+  - Added `CustomWeightsEditor`, `StressTestSection` (mounted unconditionally on `/risk` under `RiskCalculator`), and a **Frontier Mix** vs **Custom Portfolio** toggle in `BacktestSection` on `/optimize`, with `±0.5%` weight-sum tolerance, one-click normalization, CSV import, and presets (Current Portfolio, Saved Portfolios, Optimized/Frontier Mix, Equal Split).
 - **Out-of-Sample Backtesting (Beta, Optimize Tab — All V2 Universe)**:
   - Removed the `VN100`-only gate in `POST /api/v1/backtest` and `BacktestSection.tsx` (eliminating the mount-time `/api/v1/v2/universe?index=VN100` fetch); backtesting now supports any known HOSE, HNX, or UPCoM stock from the V2 universe, with sub-window zero-variance exclusion in `core.backtest._sim.solve_strategy_weights`.
   - Updated `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, and `.clinerules/01-project-rules.md` to authorize `core.backtest` (pure `numpy`, `pandas`, `scipy`, `pydantic`).

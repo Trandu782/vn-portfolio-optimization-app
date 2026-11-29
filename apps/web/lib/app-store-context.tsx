@@ -35,6 +35,7 @@ import {
   saveAppState,
   type AppState,
   type ChosenPortfolio,
+  type StressTestPortfolioState,
   type Timeframes,
   type UniverseFilterState,
   type UniverseSelection,
@@ -100,6 +101,10 @@ export interface AppStoreValue {
   chosenPortfolio: ChosenPortfolio | null;
   setChosenPortfolio: (weights: Record<string, number>) => void;
   clearChosenPortfolio: () => void;
+  // -- stress-test portfolio draft -----------------------------------------
+  stressTestPortfolio: StressTestPortfolioState;
+  setStressTestPortfolio: (next: StressTestPortfolioState) => void;
+  clearStressTestPortfolio: () => void;
   // -- settings -------------------------------------------------------------
   settings: UserSettings | null;
   bounds: UserSettingsBounds | null;
@@ -407,6 +412,23 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ ...current, chosenPortfolio: null }));
   }, []);
 
+  const setStressTestPortfolio = useCallback((next: StressTestPortfolioState) => {
+    setState((current) => ({
+      ...current,
+      stressTestPortfolio: {
+        rows: next.rows.map((r) => ({ ...r })),
+        sourceLabel: next.sourceLabel,
+      },
+    }));
+  }, []);
+
+  const clearStressTestPortfolio = useCallback(() => {
+    setState((current) => ({
+      ...current,
+      stressTestPortfolio: { rows: [], sourceLabel: "Custom Portfolio" },
+    }));
+  }, []);
+
   const updateSettings = useCallback((next: UserSettings) => {
     setActiveSettings(next);
     setState((current) => ({ ...current, settings: next }));
@@ -464,6 +486,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       chosenPortfolio: state.chosenPortfolio,
       setChosenPortfolio,
       clearChosenPortfolio,
+      stressTestPortfolio: state.stressTestPortfolio,
+      setStressTestPortfolio,
+      clearStressTestPortfolio,
       settings: state.settings,
       bounds,
       ready: state.settings !== null && bounds !== null,
@@ -505,6 +530,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       state.chosenPortfolio,
       setChosenPortfolio,
       clearChosenPortfolio,
+      state.stressTestPortfolio,
+      setStressTestPortfolio,
+      clearStressTestPortfolio,
       state.settings,
       bounds,
       updateSettings,

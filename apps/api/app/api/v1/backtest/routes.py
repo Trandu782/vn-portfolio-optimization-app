@@ -301,6 +301,16 @@ def run_backtest_endpoint(
                 status_code=422,
                 detail="target_weights is required for block_bootstrap.",
             )
+        if any(w < 0.0 for w in request.target_weights.values()):
+            raise HTTPException(
+                status_code=422,
+                detail="target_weights must not contain negative weights.",
+            )
+        if sum(w for w in request.target_weights.values() if w > 0.0) <= 0.0:
+            raise HTTPException(
+                status_code=422,
+                detail="target_weights must have at least one positive weight.",
+            )
         try:
             boot = run_block_bootstrap(
                 dates=dates,
@@ -353,6 +363,7 @@ def run_backtest_endpoint(
             symbols=list(boot.symbols),
             target_weights=dict(boot.target_weights),
             equal_weights=dict(boot.equal_weights),
+            portfolio_label=(request.portfolio_label or "").strip() or "Selected Mix (w*)",
         )
 
     benchmark = request.benchmark.strip().upper()

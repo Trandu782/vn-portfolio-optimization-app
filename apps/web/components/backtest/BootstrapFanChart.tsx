@@ -112,7 +112,7 @@ export function BootstrapFanChart({ result }: { result: BootstrapResponse }) {
                 className="inline-block h-0.5 w-3"
                 style={{ backgroundColor: primaryColor }}
               />
-              Selected Median (p50)
+              {result.portfolio_label || "Selected"} Median (p50)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-0.5 w-3 border-b border-dashed border-fg-muted" />

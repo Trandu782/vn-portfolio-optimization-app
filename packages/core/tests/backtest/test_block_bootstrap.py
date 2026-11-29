@@ -93,3 +93,36 @@ def test_block_bootstrap_rejects_short_window() -> None:
             target_weights={"VNM": 0.5, "FPT": 0.5},
             risk_free_rate=0.03,
         )
+
+
+def test_block_bootstrap_rejects_weighted_symbol_with_insufficient_history() -> None:
+    """A weighted symbol with < 30 finite observations raises BacktestError."""
+    rng = np.random.default_rng(11)
+    n_days = 80
+    returns = rng.normal(0.0002, 0.01, size=(n_days, 2))
+    returns[:60, 1] = np.nan  # only 20 valid days for FPT
+    with pytest.raises(BacktestError, match="FPT"):
+        run_block_bootstrap(
+            dates=_make_dates(n_days),
+            symbols=["VNM", "FPT"],
+            returns=returns,
+            target_weights={"VNM": 0.7, "FPT": 0.3},
+            risk_free_rate=0.03,
+        )
+
+
+def test_block_bootstrap_warns_on_partial_missing_days() -> None:
+    """Partial missing days (>= 30 finite, < n_days) emits a warning and still runs."""
+    rng = np.random.default_rng(12)
+    n_days = 80
+    returns = rng.normal(0.0002, 0.01, size=(n_days, 2))
+    returns[:15, 1] = np.nan  # 65 valid days for FPT
+    res = run_block_bootstrap(
+        dates=_make_dates(n_days),
+        symbols=["VNM", "FPT"],
+        returns=returns,
+        target_weights={"VNM": 0.7, "FPT": 0.3},
+        risk_free_rate=0.03,
+        params={"num_paths": 100, "expected_block_length": 10, "horizon_days": 40, "seed": 7},
+    )
+    assert any("FPT" in w and "15 missing trading days" in w for w in res.warnings)

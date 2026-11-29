@@ -6,6 +6,7 @@ import {
   APP_STORAGE_SCHEMA_VERSION,
   emptyAppState,
   loadAppState,
+  sanitizeStressTestPortfolio,
   saveAppState,
   type KeyValueStorage,
 } from "./app-store.ts";
@@ -260,5 +261,45 @@ test("the default shared filter is Standard Retail with default-excluded opt-in 
   const state = emptyAppState();
   assert.equal(state.v2Filter.preset, "standard_retail");
   assert.equal(state.v2Filter.includeDefaultExcluded, false);
+});
+
+test("a version-4 payload migrates cleanly and initializes stressTestPortfolio", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(
+    APP_STORAGE_KEY,
+    JSON.stringify({
+      version: 4,
+      v2Filter: { preset: "high_liquidity", benchmark: "VN30" },
+      timeframes: {
+        optimize: { preset: "3Y", start: "", end: "" },
+        risk: { preset: "1Y", start: "", end: "" },
+        sector: { preset: "6M", start: "", end: "" },
+      },
+    }),
+  );
+  const loaded = loadAppState(storage);
+  assert.equal(loaded.v2Filter.preset, "high_liquidity");
+  assert.deepEqual(loaded.stressTestPortfolio, {
+    rows: [],
+    sourceLabel: "Custom Portfolio",
+  });
+});
+
+test("sanitizeStressTestPortfolio dedupes symbols and drops invalid entries", () => {
+  const sanitized = sanitizeStressTestPortfolio({
+    sourceLabel: "  My Mix  ",
+    rows: [
+      { symbol: " fpt ", weight_percent: 40 },
+      { symbol: "FPT", weight_percent: 20 },
+      { symbol: "BAD..TICKER", weight_percent: 30 },
+      { symbol: "VNM", weight_percent: -5 },
+      { symbol: "ACB", weight_percent: 60 },
+    ],
+  });
+  assert.equal(sanitized.sourceLabel, "My Mix");
+  assert.deepEqual(sanitized.rows, [
+    { symbol: "FPT", weight_percent: 40 },
+    { symbol: "ACB", weight_percent: 60 },
+  ]);
 });
 

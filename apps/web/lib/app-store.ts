@@ -16,6 +16,7 @@ import type {
 } from "./api";
 import {
   EMPTY_PORTFOLIO,
+  isValidTickerSymbol,
   sanitizeNamedPortfolios,
   sanitizePortfolio,
   type Portfolio,
@@ -119,6 +120,18 @@ export function isLiquidityPresetId(value: unknown): value is LiquidityPresetId 
   );
 }
 
+/** A single ticker + percentage weight row in the flexible Stress-Test editor. */
+export interface StressTestTargetRow {
+  symbol: string;
+  weight_percent: number;
+}
+
+/** Persisted draft portfolio for Stress-Test Resampling across /risk and /optimize. */
+export interface StressTestPortfolioState {
+  rows: StressTestTargetRow[];
+  sourceLabel: string;
+}
+
 /** Everything the app shares between pages and persists across reloads. */
 export interface AppState {
   portfolio: Portfolio;
@@ -127,6 +140,7 @@ export interface AppState {
   v2Filter: UniverseFilterState;
   optimize: OptimizeResult | null;
   chosenPortfolio: ChosenPortfolio | null;
+  stressTestPortfolio: StressTestPortfolioState;
   settings: UserSettings | null;
   timeframes: Timeframes;
 }
@@ -138,15 +152,16 @@ export interface KeyValueStorage {
 }
 
 /** Version of the persisted payload. Bump when the stored shape changes. */
-export const APP_STORAGE_SCHEMA_VERSION = 4;
+export const APP_STORAGE_SCHEMA_VERSION = 5;
 
 /**
  * Versions this build can still read. Version 1 predates the per-tab timeframes;
  * version 2 predates the shared V2 universe filter and the sector timeframe; version
- * 3 predates the Sector weighting/cap controls. All are migrated by filling the
- * defaults rather than discarded, so an existing browser keeps its data.
+ * 3 predates the Sector weighting/cap controls; version 4 predates the flexible
+ * Stress-Test portfolio draft. All are migrated by filling the defaults rather than
+ * discarded, so an existing browser keeps its data.
  */
-const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, APP_STORAGE_SCHEMA_VERSION]);
+const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, APP_STORAGE_SCHEMA_VERSION]);
 
 /** The one localStorage key that holds the whole shared store. */
 export const APP_STORAGE_KEY = "vnopt.app";
@@ -165,6 +180,7 @@ export function emptyAppState(): AppState {
     v2Filter: { ...DEFAULT_V2_FILTER, sectors: [], indexes: [] },
     optimize: null,
     chosenPortfolio: null,
+    stressTestPortfolio: { rows: [], sourceLabel: "Custom Portfolio" },
     settings: null,
     timeframes: {
       optimize: { ...DEFAULT_OPTIMIZE_TIMEFRAME },
@@ -361,6 +377,44 @@ export function sanitizeTimeframes(value: unknown): Timeframes {
   };
 }
 
+/** Coerce stored Stress-Test portfolio draft into a valid deduplicated state. */
+export function sanitizeStressTestPortfolio(value: unknown): StressTestPortfolioState {
+  const fallback: StressTestPortfolioState = { rows: [], sourceLabel: "Custom Portfolio" };
+  if (!isRecord(value)) {
+    return fallback;
+  }
+  const sourceLabel =
+    typeof value.sourceLabel === "string" && value.sourceLabel.trim() !== ""
+      ? value.sourceLabel.trim().slice(0, 60)
+      : "Custom Portfolio";
+  if (!Array.isArray(value.rows)) {
+    return { rows: [], sourceLabel };
+  }
+  const seen = new Set<string>();
+  const rows: StressTestTargetRow[] = [];
+  for (const item of value.rows) {
+    if (!isRecord(item) || typeof item.symbol !== "string") {
+      continue;
+    }
+    const symbol = item.symbol.trim().toUpperCase();
+    if (!symbol || !isValidTickerSymbol(symbol) || seen.has(symbol)) {
+      continue;
+    }
+    const rawWeight = item.weight_percent;
+    if (
+      typeof rawWeight !== "number" ||
+      !Number.isFinite(rawWeight) ||
+      rawWeight < 0 ||
+      rawWeight > 100
+    ) {
+      continue;
+    }
+    seen.add(symbol);
+    rows.push({ symbol, weight_percent: rawWeight });
+  }
+  return { rows, sourceLabel };
+}
+
 function sanitizeAppState(record: Record<string, unknown>): AppState {
   const state: AppState = {
     portfolio: sanitizePortfolio(record.portfolio) ?? EMPTY_PORTFOLIO,
@@ -369,6 +423,7 @@ function sanitizeAppState(record: Record<string, unknown>): AppState {
     v2Filter: sanitizeV2Filter(record.v2Filter),
     optimize: sanitizeOptimize(record.optimize),
     chosenPortfolio: sanitizeChosenPortfolio(record.chosenPortfolio),
+    stressTestPortfolio: sanitizeStressTestPortfolio(record.stressTestPortfolio),
     settings: sanitizeSettings(record.settings),
     timeframes: sanitizeTimeframes(record.timeframes),
   };
