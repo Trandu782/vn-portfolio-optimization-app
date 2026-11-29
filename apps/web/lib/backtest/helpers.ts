@@ -255,3 +255,30 @@ export function buildWeightTimelineData(
 
   return { keys, rows };
 }
+
+export interface NumericBoundSpec {
+  min: number;
+  max: number;
+  defaultValue: number;
+}
+
+export const BACKTEST_NUMERIC_BOUNDS = {
+  lookbackDays: { min: 60, max: 756, defaultValue: 252 },
+  numPaths: { min: 100, max: 5000, defaultValue: 1000 },
+  expectedBlockLength: { min: 2, max: 126, defaultValue: 20 },
+  horizonDays: { min: 20, max: 1260, defaultValue: 252 },
+} as const satisfies Record<string, NumericBoundSpec>;
+
+export function clampBoundedInt(value: number, spec: NumericBoundSpec): number {
+  if (!Number.isFinite(value)) {
+    return spec.defaultValue;
+  }
+  return Math.min(spec.max, Math.max(spec.min, Math.round(value)));
+}
+
+export function resolveBoundedInt(raw: string, spec: NumericBoundSpec): number {
+  if (raw.trim() === "") {
+    return spec.defaultValue;
+  }
+  return clampBoundedInt(Number(raw), spec);
+}

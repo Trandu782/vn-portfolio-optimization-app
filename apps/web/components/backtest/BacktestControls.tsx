@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { InfoTip } from "@/components/InfoTip";
 import { Button } from "@/components/ui/Button";
 import {
@@ -7,6 +9,11 @@ import {
   CONTROL_TIPS,
   type CostMode,
 } from "@/lib/backtest/glossary";
+import {
+  BACKTEST_NUMERIC_BOUNDS,
+  type NumericBoundSpec,
+  resolveBoundedInt,
+} from "@/lib/backtest/helpers";
 
 export interface BacktestControlValues {
   trainRatioPercent: number;
@@ -17,6 +24,63 @@ export interface BacktestControlValues {
   expectedBlockLength: number;
   horizonDays: number;
   seed: string;
+}
+
+function DraftNumberInput({
+  value,
+  bounds,
+  step,
+  className,
+  onCommit,
+}: {
+  value: number;
+  bounds: NumericBoundSpec;
+  step?: number;
+  className?: string;
+  onCommit: (next: number) => void;
+}) {
+  const [draft, setDraft] = useState(() => String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(value));
+    }
+  }, [value, focused]);
+
+  return (
+    <input
+      type="number"
+      min={bounds.min}
+      max={bounds.max}
+      step={step}
+      value={draft}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(String(value));
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        if (raw.trim() !== "") {
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed)) {
+            const rounded = Math.round(parsed);
+            if (rounded >= bounds.min && rounded <= bounds.max) {
+              onCommit(rounded);
+            }
+          }
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const next = resolveBoundedInt(draft, bounds);
+        setDraft(String(next));
+        onCommit(next);
+      }}
+      className={className}
+    />
+  );
 }
 
 export function BacktestControls({
@@ -98,14 +162,10 @@ export function BacktestControls({
               Lookback window (L)
               <InfoTip text={CONTROL_TIPS.lookbackDays} />
             </span>
-            <input
-              type="number"
-              min={60}
-              max={756}
+            <DraftNumberInput
               value={values.lookbackDays}
-              onChange={(e) =>
-                onChange({ ...values, lookbackDays: Number(e.target.value) || 252 })
-              }
+              bounds={BACKTEST_NUMERIC_BOUNDS.lookbackDays}
+              onCommit={(lookbackDays) => onChange({ ...values, lookbackDays })}
               className="w-full rounded-md border border-hairline bg-surface px-3 py-2 font-mono text-sm tabular-nums text-fg focus:border-accent focus:outline-none"
             />
           </label>
@@ -136,15 +196,11 @@ export function BacktestControls({
               Simulated paths
               <InfoTip text={CONTROL_TIPS.numPaths} />
             </span>
-            <input
-              type="number"
-              min={100}
-              max={5000}
-              step={100}
+            <DraftNumberInput
               value={values.numPaths}
-              onChange={(e) =>
-                onChange({ ...values, numPaths: Number(e.target.value) || 1000 })
-              }
+              bounds={BACKTEST_NUMERIC_BOUNDS.numPaths}
+              step={100}
+              onCommit={(numPaths) => onChange({ ...values, numPaths })}
               className="w-full rounded-md border border-hairline bg-surface px-3 py-2 font-mono text-sm tabular-nums text-fg focus:border-accent focus:outline-none"
             />
           </label>
@@ -154,16 +210,11 @@ export function BacktestControls({
               Average block length (b)
               <InfoTip text={CONTROL_TIPS.expectedBlockLength} />
             </span>
-            <input
-              type="number"
-              min={2}
-              max={126}
+            <DraftNumberInput
               value={values.expectedBlockLength}
-              onChange={(e) =>
-                onChange({
-                  ...values,
-                  expectedBlockLength: Number(e.target.value) || 20,
-                })
+              bounds={BACKTEST_NUMERIC_BOUNDS.expectedBlockLength}
+              onCommit={(expectedBlockLength) =>
+                onChange({ ...values, expectedBlockLength })
               }
               className="w-full rounded-md border border-hairline bg-surface px-3 py-2 font-mono text-sm tabular-nums text-fg focus:border-accent focus:outline-none"
             />
@@ -174,14 +225,10 @@ export function BacktestControls({
               Test horizon (days)
               <InfoTip text={CONTROL_TIPS.horizonDays} />
             </span>
-            <input
-              type="number"
-              min={20}
-              max={1260}
+            <DraftNumberInput
               value={values.horizonDays}
-              onChange={(e) =>
-                onChange({ ...values, horizonDays: Number(e.target.value) || 252 })
-              }
+              bounds={BACKTEST_NUMERIC_BOUNDS.horizonDays}
+              onCommit={(horizonDays) => onChange({ ...values, horizonDays })}
               className="w-full rounded-md border border-hairline bg-surface px-3 py-2 font-mono text-sm tabular-nums text-fg focus:border-accent focus:outline-none"
             />
           </label>

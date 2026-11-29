@@ -19,6 +19,7 @@ import {
   buildBacktestTakeaway,
   buildBootstrapTakeaway,
 } from "@/lib/backtest/glossary";
+import { BACKTEST_NUMERIC_BOUNDS, clampBoundedInt } from "@/lib/backtest/helpers";
 
 import { BacktestComparisonTable } from "./BacktestComparisonTable";
 import { type BacktestControlValues, BacktestControls } from "./BacktestControls";
@@ -43,11 +44,11 @@ interface BacktestSectionProps {
 const DEFAULT_CONTROLS: BacktestControlValues = {
   trainRatioPercent: 70,
   windowType: "rolling",
-  lookbackDays: 252,
+  lookbackDays: BACKTEST_NUMERIC_BOUNDS.lookbackDays.defaultValue,
   rebalanceDays: 63,
-  numPaths: 1000,
-  expectedBlockLength: 20,
-  horizonDays: 252,
+  numPaths: BACKTEST_NUMERIC_BOUNDS.numPaths.defaultValue,
+  expectedBlockLength: BACKTEST_NUMERIC_BOUNDS.expectedBlockLength.defaultValue,
+  horizonDays: BACKTEST_NUMERIC_BOUNDS.horizonDays.defaultValue,
   seed: "",
 };
 
@@ -88,22 +89,49 @@ export function BacktestSection({
     setError(null);
     try {
       const precomputed = buildPrecomputedReturns(returnsMatrix, symbols);
+      const sanitizedControls: BacktestControlValues = {
+        ...controls,
+        lookbackDays: clampBoundedInt(
+          controls.lookbackDays,
+          BACKTEST_NUMERIC_BOUNDS.lookbackDays,
+        ),
+        numPaths: clampBoundedInt(controls.numPaths, BACKTEST_NUMERIC_BOUNDS.numPaths),
+        expectedBlockLength: clampBoundedInt(
+          controls.expectedBlockLength,
+          BACKTEST_NUMERIC_BOUNDS.expectedBlockLength,
+        ),
+        horizonDays: clampBoundedInt(
+          controls.horizonDays,
+          BACKTEST_NUMERIC_BOUNDS.horizonDays,
+        ),
+      };
+      if (
+        sanitizedControls.lookbackDays !== controls.lookbackDays ||
+        sanitizedControls.numPaths !== controls.numPaths ||
+        sanitizedControls.expectedBlockLength !== controls.expectedBlockLength ||
+        sanitizedControls.horizonDays !== controls.horizonDays
+      ) {
+        setControls(sanitizedControls);
+      }
 
       let params: Record<string, unknown> = {};
       if (methodId === "chronological_split") {
-        params = { train_ratio: controls.trainRatioPercent / 100 };
+        params = { train_ratio: sanitizedControls.trainRatioPercent / 100 };
       } else if (methodId === "walk_forward") {
         params = {
-          window_type: controls.windowType,
-          lookback_days: controls.lookbackDays,
-          rebalance_days: controls.rebalanceDays,
+          window_type: sanitizedControls.windowType,
+          lookback_days: sanitizedControls.lookbackDays,
+          rebalance_days: sanitizedControls.rebalanceDays,
         };
       } else {
         params = {
-          num_paths: controls.numPaths,
-          expected_block_length: controls.expectedBlockLength,
-          horizon_days: controls.horizonDays,
-          seed: controls.seed.trim() !== "" ? Number(controls.seed) : null,
+          num_paths: sanitizedControls.numPaths,
+          expected_block_length: sanitizedControls.expectedBlockLength,
+          horizon_days: sanitizedControls.horizonDays,
+          seed:
+            sanitizedControls.seed.trim() !== ""
+              ? Number(sanitizedControls.seed)
+              : null,
         };
       }
 

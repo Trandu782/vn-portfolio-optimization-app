@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  BACKTEST_NUMERIC_BOUNDS,
   buildBootstrapChartData,
   buildEquityChartData,
   buildPortfolioWeightRows,
   buildPrecomputedReturns,
   buildSectorAllocationRows,
   buildWeightTimelineData,
+  clampBoundedInt,
+  resolveBoundedInt,
 } from "./helpers.ts";
 import {
   type BacktestResponse,
@@ -195,5 +198,44 @@ describe("backtest helpers", () => {
     assert.equal(timeline.keys.length, 8);
     assert.equal(timeline.keys[7], "Other");
     assert.equal(timeline.rows[0].Other, 10);
+  });
+});
+
+describe("backtest numeric bounds", () => {
+  it("falls back to defaultValue for empty or whitespace strings", () => {
+    assert.equal(resolveBoundedInt("", BACKTEST_NUMERIC_BOUNDS.lookbackDays), 252);
+    assert.equal(resolveBoundedInt("   ", BACKTEST_NUMERIC_BOUNDS.expectedBlockLength), 20);
+    assert.equal(resolveBoundedInt("", BACKTEST_NUMERIC_BOUNDS.numPaths), 1000);
+    assert.equal(resolveBoundedInt("  ", BACKTEST_NUMERIC_BOUNDS.horizonDays), 252);
+  });
+
+  it("clamps below-min and above-max values to bounds", () => {
+    assert.equal(resolveBoundedInt("5", BACKTEST_NUMERIC_BOUNDS.horizonDays), 20);
+    assert.equal(resolveBoundedInt("5000", BACKTEST_NUMERIC_BOUNDS.horizonDays), 1260);
+    assert.equal(resolveBoundedInt("1", BACKTEST_NUMERIC_BOUNDS.expectedBlockLength), 2);
+    assert.equal(resolveBoundedInt("999", BACKTEST_NUMERIC_BOUNDS.expectedBlockLength), 126);
+    assert.equal(resolveBoundedInt("10", BACKTEST_NUMERIC_BOUNDS.lookbackDays), 60);
+    assert.equal(resolveBoundedInt("900", BACKTEST_NUMERIC_BOUNDS.lookbackDays), 756);
+    assert.equal(resolveBoundedInt("50", BACKTEST_NUMERIC_BOUNDS.numPaths), 100);
+    assert.equal(resolveBoundedInt("9000", BACKTEST_NUMERIC_BOUNDS.numPaths), 5000);
+  });
+
+  it("preserves in-range values without forcing step rounding", () => {
+    assert.equal(resolveBoundedInt("500", BACKTEST_NUMERIC_BOUNDS.horizonDays), 500);
+    assert.equal(resolveBoundedInt("250", BACKTEST_NUMERIC_BOUNDS.numPaths), 250);
+  });
+
+  it("rounds decimals to nearest integer before clamping", () => {
+    assert.equal(resolveBoundedInt("252.6", BACKTEST_NUMERIC_BOUNDS.horizonDays), 253);
+    assert.equal(resolveBoundedInt("252.4", BACKTEST_NUMERIC_BOUNDS.horizonDays), 252);
+  });
+
+  it("falls back to defaultValue for invalid or non-finite values", () => {
+    assert.equal(resolveBoundedInt("abc", BACKTEST_NUMERIC_BOUNDS.horizonDays), 252);
+    assert.equal(resolveBoundedInt("NaN", BACKTEST_NUMERIC_BOUNDS.numPaths), 1000);
+    assert.equal(clampBoundedInt(Number.NaN, BACKTEST_NUMERIC_BOUNDS.lookbackDays), 252);
+    assert.equal(clampBoundedInt(Number.POSITIVE_INFINITY, BACKTEST_NUMERIC_BOUNDS.expectedBlockLength), 20);
+    assert.equal(clampBoundedInt(19.6, BACKTEST_NUMERIC_BOUNDS.horizonDays), 20);
+    assert.equal(clampBoundedInt(5000, BACKTEST_NUMERIC_BOUNDS.horizonDays), 1260);
   });
 });
