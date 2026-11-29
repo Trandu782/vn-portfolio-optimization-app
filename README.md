@@ -3,9 +3,9 @@
 Personal portfolio optimizer for Vietnamese equities (HOSE, HNX, UPCoM).
 Decision support only, **not financial advice**.
 
-## What it does (V1.1)
+## What it does
 
-Six pages share one persisted client store, so leaving a page and coming back
+Seven pages share one persisted client store, so leaving a page and coming back
 never loses the portfolio, the selected stocks, the optimization result or the
 mix you chose:
 
@@ -13,7 +13,8 @@ mix you chose:
 | --- | --- |
 | **Portfolio** | Enter holdings (shares, average cost), cash, optional buy dates; live valuation, weights and a liquidity warning. Saved portfolios and CSV/JSON import/export. |
 | **P&L** | Unrealized profit and loss from holdings plus average cost alone, net of the sell tax and your brokerage fee, with a per-stock breakdown. |
-| **Optimize** | Pick stocks (seeded from the portfolio or VN30), money, a timeframe (6M, 1Y, 2Y, 3Y, 5Y, Max or a custom range) and one of three plain goals. Shows the Monte Carlo cloud, the exact efficient frontier, the minimum-variance and maximum-Sharpe points and your current portfolio, with an interactive chart, a risk slider and "Use this portfolio". |
+| **Optimize** | Pick stocks (seeded from the portfolio, VN30, or V2 sector/index/liquidity filters), money, a timeframe (6M, 1Y, 2Y, 3Y, 5Y, Max or a custom range) and one of three plain goals. Shows the Monte Carlo cloud, the exact efficient frontier, the minimum-variance and maximum-Sharpe points and your current portfolio, with an interactive chart, a risk slider, "Use this portfolio", and the V3 **Out-of-Sample Backtesting (Beta)** section. |
+| **Sector** | Compare ICB level-2 sector returns, beta, R², volatility and correlation against a benchmark (Market sub-tab), and inspect a ticker's TTM ratios against its sector peers (Fundamentals sub-tab). |
 | **Risk** | Volatility, beta, Sharpe, Treynor, Jensen's alpha, maximum drawdown and historical VaR for the current, optimized, equal-weight and benchmark portfolios over its own timeframe, plus interactive performance and drawdown charts and a hoverable correlation heatmap. |
 | **Rebalance** | Target weights start from the optimized mix (or the current weights) and stay editable; the page returns a lot-rounded order list with costs, using the `full` or `threshold_band` policy. |
 | **Settings** | Your brokerage fee rate and risk-free rate, sent with every calculation and stored in the browser. |
@@ -66,8 +67,19 @@ additive `v2_*` tables (`docs/V2_SPEC.md`, `docs/DECISIONS.md`). On top of that:
 - **Sector Analysis** (Fundamentals sub-tab) — a ticker's ratios compared with its
   sector peers (median, winsorized mean, percentile rank) with an
   all/liquidity/VN100 peer toggle (`GET /v2/fundamentals/{symbol}`).
-- The Optimize and Frontier price paths read **V2 adjusted closes** when available
-  (falling back to V1 raw closes), so corporate actions do not create fake returns.
+- **V2 price routing & data quality (v2.0.2)** — Optimize, P&L, Risk and Rebalance
+  read from the V2 price layer (`v2_daily_prices`) so corporate actions do not
+  create fake returns, and stale trailing bars are flagged separately as
+  `stale_price_data` rather than `suspended`.
+- **Performance, security & egress tuning (v2.0.2–v2.0.3)** — Precompute uses
+  most-stale-first candidate ordering, a 30-day `pre_screen_rejected` cooldown,
+  pooled HTTP connections, concurrent price fetching and batched DB writes
+  (`0006_v2_query_indexes`). The API adds slim/column-projected reads,
+  `data_as_of`-keyed caching and `Cache-Control` CDN headers, alongside API/web
+  security hardening and a Graphite (light/dark) UI/UX redesign across all routes
+  and charts. Scheduled precompute and Vercel cron are temporarily paused in
+  `v2.0.3` in favor of manual `workflow_dispatch` to stay within the Supabase
+  egress budget.
 
 Precompute commands, provider setup/failover and how to add a provider or ratio are
 in `docs/DATA.md` and `docs/V2_PRECOMPUTE_VALIDATION.md`. Run the V2 jobs with:
@@ -78,12 +90,37 @@ python -m data.v2.jobs.precompute --full --start 2023-01-01 --limit 150   # chun
 python -m data.v2.jobs.precompute --incremental --recompute-flags --members VN30
 ```
 
+## V3 — out-of-sample backtesting (Beta)
+
+V3 adds an **Out-of-Sample Backtesting (Beta)** section mounted under the
+**Optimize** tab (`POST /api/v1/backtest`, `GET /api/v1/backtest/options`),
+powered by `packages/core/core/backtest/` (pure `numpy`, `pandas`, `scipy`, and
+`pydantic` so the serverless bundle stays slim):
+
+- **All-universe support & fast path** — Works with any known HOSE, HNX, or
+  UPCoM stock from the V2 universe, and supports a `precomputed_returns` zero-DB
+  fast path from the browser's built universe.
+- **Three backtest methods**:
+  - **Chronological Split** (`chronological_split`) — single train/test split
+    with a configurable train ratio.
+  - **Walk-Forward** (`walk_forward`) — rolling or expanding window with
+    configurable lookback and rebalance cadence.
+  - **Stationary Block Bootstrap** (`block_bootstrap`) — Politis-Romano
+    resampling with configurable paths, expected block length, horizon and
+    optional seed, visualized with a percentile fan chart.
+- **Realistic execution & inspection** — Simulates continuous daily weight drift,
+  Vietnamese brokerage fees + 0.1% sell tax (with a Net/Gross toggle),
+  per-window `>= 60`-day eligibility, solver fallback and survivorship-bias
+  warnings. Includes equity/drawdown charts, a strategy comparison table,
+  expandable `"Detail"` method guides and a read-only
+  `"Portfolios tested in this backtest"` breakdown.
+
 ## Layout
 
 ```
 apps/web      Next.js + TypeScript + Tailwind UI (one persisted client store)
 apps/api      Thin FastAPI layer (deploys to Vercel as a Python function)
-packages/core Pure domain logic (optimizer, frontier, risk, P&L, rebalance)
+packages/core Pure domain logic (optimizer, frontier, risk, P&L, rebalance, backtest)
 packages/data Data providers, repositories and sync jobs
 docs/         Architecture, extension guide, roadmap, deployment, changelog, ADRs
 ```
