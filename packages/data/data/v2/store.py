@@ -997,6 +997,32 @@ class V2Store:
             for period, period_type in self._session.execute(statement)
         ]
 
+    def count_ratio_peers_by_period(
+        self,
+        symbols: Sequence[str],
+        *,
+        period_type: str,
+        chunk_size: int = 200,
+    ) -> dict[date, int]:
+        """Return ``{period: peer_count}`` for ``symbols`` under ``period_type``."""
+        unique = sorted({symbol.strip().upper() for symbol in symbols if symbol.strip()})
+        if not unique:
+            return {}
+        counts: dict[date, int] = {}
+        for idx in range(0, len(unique), chunk_size):
+            chunk = unique[idx : idx + chunk_size]
+            statement = (
+                select(V2FinancialRatio.period, func.count())
+                .where(
+                    V2FinancialRatio.symbol_code.in_(chunk),
+                    V2FinancialRatio.period_type == period_type,
+                )
+                .group_by(V2FinancialRatio.period)
+            )
+            for period, total in self._session.execute(statement):
+                counts[period] = counts.get(period, 0) + int(total or 0)
+        return counts
+
     def list_ratios_for_symbols(
         self,
         symbols: Sequence[str],

@@ -6,8 +6,6 @@ import { Card } from "@/components/ui/Card";
 import { inputClass } from "@/components/ui/Field";
 import { fetchSymbols, type PeerVariant, type SymbolInfo } from "@/lib/api";
 
-import { InfoTip } from "./InfoTip";
-
 const PEER_OPTIONS: Array<{ id: PeerVariant; label: string; tip: string }> = [
   { id: "all", label: "All peers", tip: "Every ticker in the same ICB level-2 sector." },
   {
@@ -69,7 +67,7 @@ export function FundamentalsControls({
   }
 
   return (
-    <Card className="grid gap-4 sm:grid-cols-3">
+    <Card className="grid gap-4 sm:grid-cols-2">
       <form onSubmit={handleSubmit} className="space-y-1.5 text-sm">
         <label htmlFor="fund-ticker-search" className="block font-medium text-fg">
           Ticker
@@ -106,41 +104,6 @@ export function FundamentalsControls({
           {symbol ? `Showing ${symbol}` : "No ticker selected yet."}
         </span>
       </form>
-
-      <div className="space-y-1.5 text-sm">
-        <span className="flex items-center font-medium text-fg">
-          Period
-          <InfoTip text="Only trailing twelve months (TTM) is populated for every ticker in the current dataset." />
-        </span>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reporting period">
-          <button
-            type="button"
-            aria-pressed="true"
-            className="min-h-[36px] rounded-md border border-accent bg-accent px-3 py-1 text-xs font-medium text-white"
-          >
-            TTM
-          </button>
-          <button
-            type="button"
-            disabled
-            title="not enough data yet"
-            className="min-h-[36px] cursor-not-allowed rounded-md border border-hairline bg-raised px-3 py-1 text-xs text-fg-muted opacity-60"
-          >
-            Annual
-          </button>
-          <button
-            type="button"
-            disabled
-            title="not enough data yet"
-            className="min-h-[36px] cursor-not-allowed rounded-md border border-hairline bg-raised px-3 py-1 text-xs text-fg-muted opacity-60"
-          >
-            Quarterly
-          </button>
-        </div>
-        <span className="block text-xs text-fg-muted">
-          Annual and quarterly are not comparable yet (not enough data).
-        </span>
-      </div>
 
       <div className="space-y-1.5 text-sm">
         <span className="block font-medium text-fg">Peer set</span>

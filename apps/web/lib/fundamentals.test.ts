@@ -3,13 +3,17 @@ import { test } from "node:test";
 
 import {
   INSUFFICIENT_PEERS_LABEL,
+  availablePeriodTypes,
   boxPlotStats,
   classifyRatio,
   formatPercentileRank,
+  formatPeriodOptionLabel,
   formatRatioValue,
   fundamentalsViewState,
   groupByCategory,
   groupLabel,
+  periodHelperNote,
+  periodsForType,
   ratioDisplayValue,
   reportingPeriodLabel,
   SIMILAR_TOLERANCE,
@@ -167,4 +171,22 @@ test("reportingPeriodLabel spells out the period type", () => {
   assert.equal(reportingPeriodLabel("2026-09-30", "ttm"), "2026-09-30 (trailing twelve months)");
   assert.equal(reportingPeriodLabel("2025-12-31", "annual"), "2025-12-31 (annual)");
   assert.equal(reportingPeriodLabel(null, "ttm"), "latest period");
+});
+
+test("availablePeriodTypes, periodsForType, formatPeriodOptionLabel, and periodHelperNote", () => {
+  const available = [
+    { period: "2026-09-30", period_type: "ttm" },
+    { period: "2025-12-31", period_type: "annual" },
+    { period: "2024-12-31", period_type: "annual" },
+    { period: "2025-12-31", period_type: "quarter" },
+  ];
+  assert.deepEqual(availablePeriodTypes(available), {
+    ttm: true,
+    annual: true,
+    quarter: true,
+  });
+  assert.deepEqual(periodsForType(available, "annual"), ["2025-12-31", "2024-12-31"]);
+  assert.equal(formatPeriodOptionLabel("2025-12-31", "annual"), "2025");
+  assert.equal(formatPeriodOptionLabel("2026-09-30", "quarter"), "2026 Q3 (2026-09-30)");
+  assert.match(periodHelperNote("quarter"), /trailing 12 months/i);
 });

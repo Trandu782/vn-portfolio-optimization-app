@@ -1452,18 +1452,26 @@ class V2PrecomputeService:
                 unique_periods = {
                     (period.period, period.period_type): period for period in periods
                 }
-                ratio_rows = [
-                    RatioRecord(
-                        symbol=ticker,
-                        period=period.period,
-                        period_type=period.period_type,
-                        ratio_group=group,
-                        ratios=trim_ratios(period.ratios, sector),
-                        source=period.provider,
-                        data_as_of=target,
+                ratio_rows: list[RatioRecord] = []
+                for period in unique_periods.values():
+                    trimmed = trim_ratios(period.ratios, sector)
+                    if period.period_type == "quarter" and all(
+                        value is None for value in trimmed.values()
+                    ):
+                        # SSI Q4 (lengthReport=4, ttmType=null) publishes no ratios;
+                        # skip empty placeholders so backfilled quarter rows stay intact.
+                        continue
+                    ratio_rows.append(
+                        RatioRecord(
+                            symbol=ticker,
+                            period=period.period,
+                            period_type=period.period_type,
+                            ratio_group=group,
+                            ratios=trimmed,
+                            source=period.provider,
+                            data_as_of=target,
+                        )
                     )
-                    for period in unique_periods.values()
-                ]
                 with session_scope(self._session_factory) as session:
                     added = V2Store(session).upsert_ratios(ratio_rows)
                 written += added

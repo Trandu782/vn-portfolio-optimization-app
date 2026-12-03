@@ -924,6 +924,19 @@ export interface components {
             start: string;
         };
         /**
+         * AvailablePeriod
+         * @description One stored reporting period available for a ticker.
+         */
+        AvailablePeriod: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Period Type */
+            period_type: string;
+        };
+        /**
          * BackfillRequest
          * @description Symbols to backfill on demand (the Universe page's Refresh data action).
          */
@@ -1707,6 +1720,8 @@ export interface components {
          * @description The full per-ratio peer comparison for one ticker, period and peer variant.
          */
         FundamentalsComparison: {
+            /** Available Periods */
+            available_periods?: components["schemas"]["AvailablePeriod"][];
             /** Data As Of */
             data_as_of?: string | null;
             /**

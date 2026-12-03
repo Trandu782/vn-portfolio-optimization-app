@@ -12,10 +12,13 @@
  */
 
 import type {
+  AvailablePeriod,
   FundamentalsComparison,
   FundamentalsPeerStatistic,
   FundamentalsRatio,
 } from "./api";
+
+export type PeriodType = "ttm" | "annual" | "quarter";
 
 /** A peer set below this count is too small to rank against; warn instead. */
 export const MIN_PEERS = 5;
@@ -296,4 +299,62 @@ export function reportingPeriodLabel(
   };
   const typeLabel = periodType ? typeLabels[periodType] : undefined;
   return typeLabel ? `${period} (${typeLabel})` : period;
+}
+
+/** Return which reporting period types exist in ``availablePeriods``. */
+export function availablePeriodTypes(
+  availablePeriods: readonly AvailablePeriod[] | null | undefined,
+): Record<PeriodType, boolean> {
+  const flags: Record<PeriodType, boolean> = { ttm: false, annual: false, quarter: false };
+  for (const item of availablePeriods ?? []) {
+    if (item.period_type === "ttm" || item.period_type === "annual" || item.period_type === "quarter") {
+      flags[item.period_type] = true;
+    }
+  }
+  return flags;
+}
+
+/** Deduplicated ``YYYY-MM-DD`` periods for ``periodType``, newest first. */
+export function periodsForType(
+  availablePeriods: readonly AvailablePeriod[] | null | undefined,
+  periodType: PeriodType,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of availablePeriods ?? []) {
+    if (item.period_type !== periodType || seen.has(item.period)) continue;
+    seen.add(item.period);
+    out.push(item.period);
+  }
+  return out.sort((a, b) => b.localeCompare(a));
+}
+
+/** Concise dropdown label for one reporting period, e.g. "2025" or "2026 Q3 (2026-09-30)". */
+export function formatPeriodOptionLabel(period: string, periodType: PeriodType): string {
+  const parts = period.split("-");
+  if (parts.length !== 3) return period;
+  const [year, month] = parts;
+  if (periodType === "annual") {
+    return month === "12" ? year : period;
+  }
+  const quarterByMonth: Record<string, string> = {
+    "03": "Q1",
+    "06": "Q2",
+    "09": "Q3",
+    "12": "Q4",
+  };
+  const quarter = quarterByMonth[month];
+  return quarter ? `${year} ${quarter} (${period})` : period;
+}
+
+/** Period-type explanation shown under the Period toggle. */
+export function periodHelperNote(periodType: PeriodType): string {
+  switch (periodType) {
+    case "ttm":
+      return "Trailing twelve months (Q1–Q3 from SSI).";
+    case "annual":
+      return "Audited full-year ratios (SSI + TCBS historical backfill).";
+    case "quarter":
+      return "TCBS quarterly (Q1–Q4): margins & leverage/liquidity are quarterly; P/E, P/B, ROE & ROA are trailing 12 months at quarter-end.";
+  }
 }

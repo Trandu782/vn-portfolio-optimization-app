@@ -215,6 +215,15 @@ class RatioPeerComparison(BaseModel):
     peers: PeerStatistic = Field(default_factory=PeerStatistic)
 
 
+class AvailablePeriod(BaseModel):
+    """One stored reporting period available for a ticker."""
+
+    model_config = ConfigDict(frozen=True)
+
+    period: date
+    period_type: str
+
+
 class FundamentalsComparison(BaseModel):
     """The full per-ratio peer comparison for one ticker, period and peer variant."""
 
@@ -229,6 +238,7 @@ class FundamentalsComparison(BaseModel):
     provider: str | None = None
     data_as_of: date | None = None
     ratios: list[RatioPeerComparison] = Field(default_factory=list)
+    available_periods: list[AvailablePeriod] = Field(default_factory=list)
 
 
 class FundamentalsService:
@@ -241,6 +251,69 @@ class FundamentalsService:
         """Return the stored ``(period, period_type)`` pairs for ``symbol``, newest first."""
         with session_scope(self._session_factory) as session:
             return V2Store(session).list_ratio_periods(symbol)
+
+    def resolve_period(
+        self,
+        symbol: str,
+        *,
+        period: date | None = None,
+        period_type: str | None = None,
+        variant: PeerVariant = "all",
+        preset_id: str = DEFAULT_PRESET_ID,
+    ) -> tuple[date, str]:
+        """Resolve an optional ``(period, period_type)`` to a stored period.
+
+        When ``period`` is omitted, prefers the newest stored period of the
+        chosen ``period_type`` that has representative peer coverage (avoiding
+        sparse off-calendar dates such as 30-ticker early fiscal year-ends).
+        """
+        code = symbol.strip().upper()
+        available = self.periods(code)
+        if not available:
+            raise LookupError(f"no financial ratios stored for {code}")
+        if period is not None and period_type is not None:
+            return period, period_type
+        if period is not None:
+            priority = {"ttm": 0, "annual": 1, "quarter": 2}
+            matches = [pt for p, pt in available if p == period]
+            if matches:
+                chosen_type = min(matches, key=lambda pt: priority.get(pt, 9))
+                return period, chosen_type
+            return period, available[0][1]
+
+        if period_type is not None:
+            chosen_type = period_type
+        else:
+            available_types = {pt for _, pt in available}
+            chosen_type = "ttm" if "ttm" in available_types else available[0][1]
+        matching_periods = [p for p, pt in available if pt == chosen_type]
+        if not matching_periods:
+            raise LookupError(f"no {chosen_type} financial ratios stored for {code}")
+
+        snapshot = load_universe_snapshot(
+            self._session_factory, include_price_bases=False
+        )
+        with session_scope(self._session_factory) as session:
+            store = V2Store(session)
+            sector_record = store.get_sector(code)
+            if sector_record is None or not sector_record.icb_level2_name:
+                return matching_periods[0], chosen_type
+            peer_tickers = select_peer_tickers(
+                snapshot,
+                sector_record.icb_level2_name,
+                variant=variant,
+                preset_id=preset_id,
+            )
+            counts = store.count_ratio_peers_by_period(
+                peer_tickers, period_type=chosen_type
+            )
+        max_count = max((counts.get(p, 0) for p in matching_periods), default=0)
+        if max_count > 0:
+            threshold = max(min(5, max_count), max_count * 0.5)
+            for candidate in matching_periods:
+                if counts.get(candidate, 0) >= threshold:
+                    return candidate, chosen_type
+        return matching_periods[0], chosen_type
 
     def compare(
         self,
@@ -265,6 +338,7 @@ class FundamentalsService:
             store = V2Store(session)
             sector_record = store.get_sector(code)
             target = store.get_ratio(code, period, period_type)
+            available = store.list_ratio_periods(code)
         if sector_record is None or not sector_record.icb_level2_name:
             raise ValueError(
                 f"{code} has no ICB level-2 sector; peer comparison is unavailable"
@@ -334,10 +408,14 @@ class FundamentalsService:
             provider=source,
             data_as_of=data_as_of,
             ratios=comparisons,
+            available_periods=[
+                AvailablePeriod(period=p, period_type=pt) for p, pt in available
+            ],
         )
 
 
 __all__ = [
+    "AvailablePeriod",
     "FundamentalsComparison",
     "FundamentalsService",
     "PeerStatistic",

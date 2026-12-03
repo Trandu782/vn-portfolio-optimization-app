@@ -183,17 +183,6 @@ def get_fundamentals(
     ``peer_variant`` of ``liquidity``/``vn100`` narrows the peer set (never across
     sectors, so financials are not compared with non-financials).
     """
-    service = FundamentalsService(get_context().session_factory)
-    if period is None or period_type is None:
-        available = service.periods(symbol)
-        if not available:
-            raise HTTPException(
-                status_code=404,
-                detail=f"no financial ratios stored for {symbol.strip().upper()}",
-            )
-        latest_period, latest_type = available[0]
-        period = period or latest_period
-        period_type = period_type or latest_type
     if peer_variant not in {"all", "liquidity", "vn100"}:
         raise HTTPException(
             status_code=422,
@@ -201,11 +190,31 @@ def get_fundamentals(
                 f"unknown peer_variant {peer_variant!r}; expected all, liquidity or vn100"
             ),
         )
+    if period_type is not None and period_type not in {"ttm", "annual", "quarter"}:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"unknown period_type {period_type!r}; expected ttm, annual or quarter"
+            ),
+        )
+    service = FundamentalsService(get_context().session_factory)
     try:
-        comparison = service.compare(
+        resolved_period, resolved_type = service.resolve_period(
             symbol,
             period=period,
             period_type=period_type,
+            variant=cast(PeerVariant, peer_variant),
+            preset_id=preset,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        comparison = service.compare(
+            symbol,
+            period=resolved_period,
+            period_type=resolved_type,
             variant=cast(PeerVariant, peer_variant),
             preset_id=preset,
         )

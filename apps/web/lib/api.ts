@@ -269,6 +269,7 @@ export async function fetchSectorAnalytics(
 
 // -- Fundamentals (V2b) -----------------------------------------------------
 
+export type AvailablePeriod = Schemas["AvailablePeriod"];
 export type FundamentalsComparison = Schemas["FundamentalsComparison"];
 export type FundamentalsRatio = Schemas["RatioPeerComparison"];
 export type FundamentalsPeerStatistic = Schemas["PeerStatistic"];

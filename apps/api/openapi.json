@@ -356,6 +356,26 @@
         "title": "AssumptionsResponse",
         "type": "object"
       },
+      "AvailablePeriod": {
+        "description": "One stored reporting period available for a ticker.",
+        "properties": {
+          "period": {
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          },
+          "period_type": {
+            "title": "Period Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "period",
+          "period_type"
+        ],
+        "title": "AvailablePeriod",
+        "type": "object"
+      },
       "BackfillRequest": {
         "description": "Symbols to backfill on demand (the Universe page's Refresh data action).",
         "properties": {
@@ -2121,6 +2141,13 @@
       "FundamentalsComparison": {
         "description": "The full per-ratio peer comparison for one ticker, period and peer variant.",
         "properties": {
+          "available_periods": {
+            "items": {
+              "$ref": "#/components/schemas/AvailablePeriod"
+            },
+            "title": "Available Periods",
+            "type": "array"
+          },
           "data_as_of": {
             "anyOf": [
               {

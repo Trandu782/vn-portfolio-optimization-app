@@ -385,3 +385,64 @@ def test_fundamentals_compare_only_queries_sector_peers(
     assert "FPT" not in str(ratio_list_queries[0][1])
     assert not any("price_adjustment_basis" in stmt for stmt, _ in queries)
 
+
+def test_resolve_period_skips_sparse_off_calendar_annual_and_returns_available(
+    factory: sessionmaker[Session],
+) -> None:
+    """When 2026-12-31 annual has only 1 peer while 2025-12-31 has full peers, pick 2025-12-31."""
+    _seed(factory)
+    with session_scope(factory) as session:
+        store = V2Store(session)
+        store.upsert_ratios(
+            [
+                RatioRecord(
+                    symbol="VCB",
+                    period=date(2026, 12, 31),
+                    period_type="annual",
+                    ratio_group="banks",
+                    ratios={"roe": 18.0},
+                    source="ssi_statistics",
+                    data_as_of=AS_OF,
+                ),
+                RatioRecord(
+                    symbol="VCB",
+                    period=date(2025, 12, 31),
+                    period_type="annual",
+                    ratio_group="banks",
+                    ratios={"roe": 17.0},
+                    source="ssi_statistics",
+                    data_as_of=AS_OF,
+                ),
+                RatioRecord(
+                    symbol="BID",
+                    period=date(2025, 12, 31),
+                    period_type="annual",
+                    ratio_group="banks",
+                    ratios={"roe": 19.0},
+                    source="ssi_statistics",
+                    data_as_of=AS_OF,
+                ),
+                RatioRecord(
+                    symbol="VCB",
+                    period=date(2025, 12, 31),
+                    period_type="quarter",
+                    ratio_group="banks",
+                    ratios={"roe": 17.0},
+                    source="tcbs",
+                    data_as_of=AS_OF,
+                ),
+            ]
+        )
+
+    service = FundamentalsService(factory)
+    assert service.resolve_period("VCB", period_type="annual") == (date(2025, 12, 31), "annual")
+    assert service.resolve_period("VCB", period_type="quarter") == (date(2025, 12, 31), "quarter")
+    assert service.resolve_period("VCB") == (PERIOD, "ttm")
+    comparison = service.compare("VCB", period=date(2025, 12, 31), period_type="annual")
+    assert {(ap.period, ap.period_type) for ap in comparison.available_periods} == {
+        (PERIOD, "ttm"),
+        (date(2026, 12, 31), "annual"),
+        (date(2025, 12, 31), "annual"),
+        (date(2025, 12, 31), "quarter"),
+    }
+

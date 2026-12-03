@@ -269,6 +269,54 @@ def test_fundamentals_unknown_ticker_is_404(client: TestClient) -> None:
     assert response.json()["detail"]
 
 
+def test_fundamentals_resolves_period_type_and_rejects_unknown(client: TestClient) -> None:
+    resp = client.get("/api/v1/v2/fundamentals/B1", params={"period_type": "bogus"})
+    assert resp.status_code == 422
+
+    from datetime import date
+
+    from data import get_context
+    from data.db.base import session_scope
+    from data.v2.precompute_schemas import RatioRecord
+    from data.v2.store import V2Store
+
+    with session_scope(get_context().session_factory) as session:
+        V2Store(session).upsert_ratios(
+            [
+                RatioRecord(
+                    symbol="B1",
+                    period=date(2025, 12, 31),
+                    period_type="annual",
+                    ratio_group="banks",
+                    ratios={"roe": 16.0, "pe": 10.0},
+                    source="ssi_statistics",
+                    data_as_of=date(2025, 12, 31),
+                ),
+                RatioRecord(
+                    symbol="B1",
+                    period=date(2026, 9, 30),
+                    period_type="quarter",
+                    ratio_group="banks",
+                    ratios={"roe": 17.5, "pe": 11.0},
+                    source="tcbs",
+                    data_as_of=date(2026, 9, 30),
+                ),
+            ]
+        )
+
+    annual = client.get("/api/v1/v2/fundamentals/B1", params={"period_type": "annual"})
+    assert annual.status_code == 200
+    body = annual.json()
+    assert body["period"] == "2025-12-31"
+    assert body["period_type"] == "annual"
+    assert len(body["available_periods"]) == 2
+
+    quarter = client.get("/api/v1/v2/fundamentals/B1", params={"period_type": "quarter"})
+    assert quarter.status_code == 200
+    assert quarter.json()["period"] == "2026-09-30"
+    assert quarter.json()["period_type"] == "quarter"
+
+
 def test_analytics_benchmark_with_no_bars_in_window_is_handled(
     client: TestClient,
 ) -> None:

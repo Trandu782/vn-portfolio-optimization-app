@@ -37,6 +37,7 @@ Deployment prerequisite.txt
 
 # Local scratch notes that must not ship.
 V2 update.txt
+data/cache/
 
 # Downloaded `precompute-report` CI artifacts (precompute_report.txt /
 # verify_report.txt) kept for comparison; never committed.
