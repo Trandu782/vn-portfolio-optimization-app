@@ -33,6 +33,7 @@ import {
 } from "@/lib/api";
 import { formatVnd } from "@/lib/format";
 import { useOptimize } from "@/lib/optimize-context";
+import { useAppStore } from "@/lib/app-store-context";
 import { parseHoldingsCsv } from "@/lib/portfolio-csv";
 import { usePortfolio } from "@/lib/portfolio-context";
 import type { PortfolioHolding } from "@/lib/portfolio";
@@ -105,6 +106,7 @@ export function RebalanceCalculator() {
   const { holdings: portfolioHoldings, cash: portfolioCash, evaluation } = usePortfolio();
   const { ready } = useUserSettings();
   const { chosenWeights } = useOptimize();
+  const { dbBackend } = useAppStore();
 
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
   const [cash, setCash] = useState(0);
@@ -152,7 +154,7 @@ export function RebalanceCalculator() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [dbBackend]);
 
   useEffect(() => {
     if (holdingsPrefilled.current) return;

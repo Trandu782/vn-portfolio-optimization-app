@@ -2,14 +2,18 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { inputClass } from "@/components/ui/Field";
+import { useAppStore } from "@/lib/app-store-context";
+import { shortBackendLabel, type DbBackendPreference } from "@/lib/db-backend";
 import { fromPercent, toPercent, type UserSettings } from "@/lib/user-settings";
 import { useUserSettings } from "@/lib/user-settings-context";
 
 export default function SettingsPage() {
   const { settings, bounds, ready, updateSettings, resetSettings } = useUserSettings();
+  const { dbBackend, dbBackends, activeDbBackend, setDbBackend } = useAppStore();
 
   const [feePercent, setFeePercent] = useState("");
   const [riskFreePercent, setRiskFreePercent] = useState("");
@@ -140,6 +144,102 @@ export default function SettingsPage() {
             </Button>
           </div>
         </form>
+      </Card>
+
+      <Card className="max-w-xl space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-medium text-fg">Database Connection</h2>
+            <p className="mt-0.5 text-xs text-fg-muted">
+              Select which backend serves calculations in this browser.
+            </p>
+          </div>
+          {activeDbBackend && (
+            <Badge tone="neutral">{shortBackendLabel(activeDbBackend)}</Badge>
+          )}
+        </div>
+
+        {!dbBackends ? (
+          <p className="text-sm text-fg-muted">Loading database backends&hellip;</p>
+        ) : (
+          <div className="space-y-3">
+            {dbBackends.backends.length >= 2 ? (
+              <div className="space-y-2" role="radiogroup" aria-label="Database backend">
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-hairline bg-raised/40 px-3 py-2.5 text-sm transition-colors hover:border-strong">
+                  <input
+                    type="radio"
+                    name="db-backend"
+                    checked={dbBackend === "default"}
+                    onChange={() => setDbBackend("default")}
+                    className="mt-1 h-4 w-4 accent-accent"
+                  />
+                  <div>
+                    <div className="font-medium text-fg">
+                      Server default ({shortBackendLabel(dbBackends.default_backend)})
+                    </div>
+                    <div className="text-xs text-fg-muted">
+                      Uses the API&apos;s configured default backend.
+                    </div>
+                  </div>
+                </label>
+
+                {dbBackends.backends.map((option) => (
+                  <label
+                    key={option.id}
+                    className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-hairline bg-raised/40 px-3 py-2.5 text-sm transition-colors hover:border-strong"
+                  >
+                    <span className="flex items-start gap-3">
+                      <input
+                        type="radio"
+                        name="db-backend"
+                        checked={dbBackend === option.id}
+                        onChange={() => setDbBackend(option.id as DbBackendPreference)}
+                        className="mt-1 h-4 w-4 accent-accent"
+                      />
+                      <span>
+                        <span className="block font-medium text-fg">{option.label}</span>
+                        <span className="mt-0.5 block font-mono text-xs text-fg-muted">
+                          engine: {option.engine} &middot;{" "}
+                          {option.read_only ? "read-only" : "read-write"}
+                          {option.snapshot_version ? ` · snapshot: ${option.snapshot_version}` : ""}
+                          {option.data_as_of ? ` · as of: ${option.data_as_of}` : ""}
+                        </span>
+                      </span>
+                    </span>
+                    {activeDbBackend === option.id && (
+                      <Badge tone="positive">Active</Badge>
+                    )}
+                  </label>
+                ))}
+              </div>
+            ) : (
+              dbBackends.backends.map((option) => (
+                <div
+                  key={option.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-raised/40 px-3 py-2.5 text-sm"
+                >
+                  <div>
+                    <div className="font-medium text-fg">{option.label}</div>
+                    <div className="mt-0.5 font-mono text-xs text-fg-muted">
+                      engine: {option.engine} &middot;{" "}
+                      {option.read_only ? "read-only" : "read-write"}
+                      {option.snapshot_version ? ` · snapshot: ${option.snapshot_version}` : ""}
+                      {option.data_as_of ? ` · as of: ${option.data_as_of}` : ""}
+                    </div>
+                  </div>
+                  <Badge tone="positive">Active</Badge>
+                </div>
+              ))
+            )}
+
+            {dbBackends.backends.length >= 2 && (
+              <p className="text-xs text-fg-muted">
+                Switching backends only affects this browser session and lets you compare
+                Cloudflare R2 and Supabase side-by-side before retiring Supabase.
+              </p>
+            )}
+          </div>
+        )}
       </Card>
     </section>
   );

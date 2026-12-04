@@ -10,6 +10,7 @@
 
 import type { components } from "./schema";
 
+import { dbBackendFetchInit, dbBackendHeaders } from "./db-backend";
 import { getActiveSettings } from "./user-settings";
 
 type Schemas = components["schemas"];
@@ -25,8 +26,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
   const response = await fetch(path, {
     ...init,
-    ...(method === "GET" ? {} : { cache: "no-store" as const }),
-    headers: { "Content-Type": "application/json" },
+    ...(method === "GET" ? dbBackendFetchInit() : { cache: "no-store" as const }),
+    headers: {
+      "Content-Type": "application/json",
+      ...dbBackendHeaders(),
+      ...init?.headers,
+    },
   });
   if (!response.ok) {
     throw new Error(`API responded with ${response.status}`);
@@ -78,6 +83,15 @@ export type DataFreshness = Schemas["DataFreshness"] & {
   stale: boolean;
   providers: ProviderStatus[];
 };
+
+export type DatabaseBackendOption = Schemas["DatabaseBackendOption"];
+export type DatabaseBackendsResponse = Schemas["DatabaseBackendsResponse"];
+
+export function fetchDatabaseBackends(): Promise<DatabaseBackendsResponse> {
+  return request<DatabaseBackendsResponse>("/api/v1/data/backends", {
+    cache: "no-store",
+  });
+}
 
 export function fetchDataFreshness(): Promise<DataFreshness> {
   return request<DataFreshness>("/api/v1/data/freshness");
@@ -252,7 +266,8 @@ export async function fetchSectorAnalytics(
   if (query.exclude_adjustment_flagged) params.set("exclude_adjustment_flagged", "true");
   const suffix = params.toString() ? `?${params.toString()}` : "";
   const response = await fetch(`/api/v1/v2/analytics${suffix}`, {
-    headers: { "Content-Type": "application/json" },
+    ...dbBackendFetchInit(),
+    headers: { "Content-Type": "application/json", ...dbBackendHeaders() },
   });
   if (!response.ok) {
     let detail = `API responded with ${response.status}`;
@@ -312,7 +327,10 @@ export async function fetchFundamentals(
   const suffix = params.toString() ? `?${params.toString()}` : "";
   const response = await fetch(
     `/api/v1/v2/fundamentals/${encodeURIComponent(symbol.trim().toUpperCase())}${suffix}`,
-    { headers: { "Content-Type": "application/json" } },
+    {
+      ...dbBackendFetchInit(),
+      headers: { "Content-Type": "application/json", ...dbBackendHeaders() },
+    },
   );
   if (!response.ok) {
     let detail = `API responded with ${response.status}`;

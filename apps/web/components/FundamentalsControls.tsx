@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Card } from "@/components/ui/Card";
 import { inputClass } from "@/components/ui/Field";
 import { fetchSymbols, type PeerVariant, type SymbolInfo } from "@/lib/api";
+import { useAppStore } from "@/lib/app-store-context";
 
 const PEER_OPTIONS: Array<{ id: PeerVariant; label: string; tip: string }> = [
   { id: "all", label: "All peers", tip: "Every ticker in the same ICB level-2 sector." },
@@ -27,6 +28,7 @@ export function FundamentalsControls({
   onSymbol: (code: string) => void;
   onPeerVariant: (variant: PeerVariant) => void;
 }) {
+  const { dbBackend } = useAppStore();
   const [query, setQuery] = useState("");
   const [symbols, setSymbols] = useState<SymbolInfo[]>([]);
 
@@ -42,7 +44,7 @@ export function FundamentalsControls({
     return () => {
       active = false;
     };
-  }, []);
+  }, [dbBackend]);
 
   const suggestions = useMemo(() => {
     const text = query.trim().toUpperCase();

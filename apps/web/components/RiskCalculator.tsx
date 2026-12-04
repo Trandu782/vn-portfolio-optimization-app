@@ -24,6 +24,7 @@ import {
   type VolatilityMetric,
 } from "@/lib/api";
 import { useOptimize } from "@/lib/optimize-context";
+import { useAppStore } from "@/lib/app-store-context";
 import { usePortfolio } from "@/lib/portfolio-context";
 import { resolveTimeframe, todayIso, validateWindow, type TimeframeSelection } from "@/lib/timeframe";
 import { useTimeframes } from "@/lib/timeframe-context";
@@ -74,6 +75,7 @@ export function RiskCalculator() {
   const { evaluation } = usePortfolio();
   const { result: optimized } = useOptimize();
   const { timeframes, setTimeframe } = useTimeframes();
+  const { dbBackend } = useAppStore();
 
   const [options, setOptions] = useState<RiskOptions | null>(null);
   const [benchmark, setBenchmark] = useState("");
@@ -137,7 +139,7 @@ export function RiskCalculator() {
     return () => {
       activeFlag = false;
     };
-  }, []);
+  }, [dbBackend]);
 
   const metricOptions = options?.metrics ?? [];
   const selectedIds = metricOptions.filter((metric) => selected[metric.id]).map((m) => m.id);

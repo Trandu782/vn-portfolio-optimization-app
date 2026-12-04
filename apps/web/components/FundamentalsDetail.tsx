@@ -9,6 +9,7 @@ import {
   type FundamentalsComparison,
   type PeerVariant,
 } from "@/lib/api";
+import { useAppStore } from "@/lib/app-store-context";
 import {
   availablePeriodTypes,
   formatPeriodOptionLabel,
@@ -46,6 +47,7 @@ export function FundamentalsDetail({
   peerVariant?: PeerVariant;
   preset?: string;
 }) {
+  const { dbBackend } = useAppStore();
   const [selection, setSelection] = useState<PeriodSelection>({ symbol });
   const [comparison, setComparison] = useState<FundamentalsComparison | null>(null);
   const [loading, setLoading] = useState(false);
@@ -87,7 +89,7 @@ export function FundamentalsDetail({
     return () => {
       active = false;
     };
-  }, [symbol, requestedType, requestedPeriod, peerVariant, preset]);
+  }, [symbol, requestedType, requestedPeriod, peerVariant, preset, dbBackend]);
 
   if (!symbol) {
     return (

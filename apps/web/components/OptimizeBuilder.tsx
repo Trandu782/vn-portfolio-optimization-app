@@ -132,7 +132,7 @@ export function OptimizeBuilder() {
   const { evaluation, symbols: portfolioSymbols } = usePortfolio();
   const { setResult: publishResult, clearResult } = useOptimize();
   const { timeframes, setTimeframe } = useTimeframes();
-  const { v2Filter } = useAppStore();
+  const { v2Filter, dbBackend } = useAppStore();
 
   const portfolioSeeded = useRef(false);
 
@@ -223,7 +223,7 @@ export function OptimizeBuilder() {
     return function () {
       active = false;
     };
-  }, []);
+  }, [dbBackend]);
 
   const suggestions = useMemo(
     function () {

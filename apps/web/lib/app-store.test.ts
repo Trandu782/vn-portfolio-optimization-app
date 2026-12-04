@@ -303,3 +303,25 @@ test("sanitizeStressTestPortfolio dedupes symbols and drops invalid entries", ()
   ]);
 });
 
+test("a version-5 payload migrates cleanly to v6 and defaults dbBackend to default", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(
+    APP_STORAGE_KEY,
+    JSON.stringify({
+      version: 5,
+      portfolio: { holdings: [{ symbol: "FPT", shares: 100, avg_cost: 90_000 }], cash: 50_000 },
+      v2Filter: { preset: "high_liquidity", benchmark: "VN30" },
+    }),
+  );
+  const loaded = loadAppState(storage);
+  assert.equal(APP_STORAGE_SCHEMA_VERSION, 6);
+  assert.equal(loaded.dbBackend, "default");
+  assert.deepEqual(loaded.portfolio.holdings, [{ symbol: "FPT", shares: 100, avg_cost: 90_000 }]);
+  assert.equal(loaded.v2Filter.preset, "high_liquidity");
+
+  loaded.dbBackend = "supabase";
+  saveAppState(storage, loaded);
+  const reloaded = loadAppState(storage);
+  assert.equal(reloaded.dbBackend, "supabase");
+});
+

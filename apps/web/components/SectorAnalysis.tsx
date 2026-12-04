@@ -42,7 +42,7 @@ function weightingLabel(weighting: string, capPercent: number | null): string {
 }
 
 export function SectorAnalysis() {
-  const { v2Filter, setV2Filter, timeframes, setSectorTimeframe } = useAppStore();
+  const { v2Filter, setV2Filter, timeframes, setSectorTimeframe, dbBackend } = useAppStore();
   const router = useRouter();
 
   const [data, setData] = useState<SectorAnalytics | null>(null);
@@ -119,7 +119,7 @@ export function SectorAnalysis() {
     return () => {
       active = false;
     };
-  }, [query, sectorTimeframe]);
+  }, [query, sectorTimeframe, dbBackend]);
 
   useEffect(() => {
     if (!data) return;

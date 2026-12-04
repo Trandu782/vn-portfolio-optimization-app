@@ -1509,6 +1509,17 @@
       "DataFreshness": {
         "description": "Latest stored price date plus every provider's current health.",
         "properties": {
+          "backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend"
+          },
           "latest_date": {
             "anyOf": [
               {
@@ -1539,6 +1550,17 @@
             "title": "Providers",
             "type": "array"
           },
+          "snapshot_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Version"
+          },
           "stale": {
             "default": false,
             "title": "Stale",
@@ -1546,6 +1568,85 @@
           }
         },
         "title": "DataFreshness",
+        "type": "object"
+      },
+      "DatabaseBackendOption": {
+        "description": "One configured database backend option.",
+        "properties": {
+          "data_as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          },
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "snapshot_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Version"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "engine",
+          "read_only"
+        ],
+        "title": "DatabaseBackendOption",
+        "type": "object"
+      },
+      "DatabaseBackendsResponse": {
+        "description": "Configured database backends and the active selection for this request.",
+        "properties": {
+          "active_backend": {
+            "title": "Active Backend",
+            "type": "string"
+          },
+          "backends": {
+            "items": {
+              "$ref": "#/components/schemas/DatabaseBackendOption"
+            },
+            "title": "Backends",
+            "type": "array"
+          },
+          "default_backend": {
+            "title": "Default Backend",
+            "type": "string"
+          }
+        },
+        "required": [
+          "default_backend",
+          "active_backend",
+          "backends"
+        ],
+        "title": "DatabaseBackendsResponse",
         "type": "object"
       },
       "DefaultExcludedTicker": {
@@ -6111,6 +6212,28 @@
         "summary": "Get Backtest Options",
         "tags": [
           "backtest"
+        ]
+      }
+    },
+    "/api/v1/data/backends": {
+      "get": {
+        "description": "Return configured database backends and active R2 snapshot metadata.",
+        "operationId": "list_database_backends_api_v1_data_backends_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseBackendsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Database Backends",
+        "tags": [
+          "data"
         ]
       }
     },

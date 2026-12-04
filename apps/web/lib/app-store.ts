@@ -34,6 +34,7 @@ import {
   type TimeframeSelection,
 } from "./timeframe.ts";
 import type { UserSettings } from "./user-settings.ts";
+import { sanitizeDbBackend, type DbBackendPreference } from "./db-backend.ts";
 
 /** A built universe: the kept tickers, the window, the filters and the result. */
 export interface UniverseSelection {
@@ -143,6 +144,7 @@ export interface AppState {
   stressTestPortfolio: StressTestPortfolioState;
   settings: UserSettings | null;
   timeframes: Timeframes;
+  dbBackend: DbBackendPreference;
 }
 
 /** Minimal `Storage` surface so the persistence functions stay testable. */
@@ -152,16 +154,17 @@ export interface KeyValueStorage {
 }
 
 /** Version of the persisted payload. Bump when the stored shape changes. */
-export const APP_STORAGE_SCHEMA_VERSION = 5;
+export const APP_STORAGE_SCHEMA_VERSION = 6;
 
 /**
  * Versions this build can still read. Version 1 predates the per-tab timeframes;
  * version 2 predates the shared V2 universe filter and the sector timeframe; version
  * 3 predates the Sector weighting/cap controls; version 4 predates the flexible
- * Stress-Test portfolio draft. All are migrated by filling the defaults rather than
- * discarded, so an existing browser keeps its data.
+ * Stress-Test portfolio draft; version 5 predates the runtime DB backend preference.
+ * All are migrated by filling the defaults rather than discarded, so an existing
+ * browser keeps its data.
  */
-const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, APP_STORAGE_SCHEMA_VERSION]);
+const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1, 2, 3, 4, 5, APP_STORAGE_SCHEMA_VERSION]);
 
 /** The one localStorage key that holds the whole shared store. */
 export const APP_STORAGE_KEY = "vnopt.app";
@@ -187,6 +190,7 @@ export function emptyAppState(): AppState {
       risk: { ...DEFAULT_RISK_TIMEFRAME },
       sector: { ...DEFAULT_SECTOR_TIMEFRAME },
     },
+    dbBackend: "default",
   };
 }
 
@@ -426,6 +430,7 @@ function sanitizeAppState(record: Record<string, unknown>): AppState {
     stressTestPortfolio: sanitizeStressTestPortfolio(record.stressTestPortfolio),
     settings: sanitizeSettings(record.settings),
     timeframes: sanitizeTimeframes(record.timeframes),
+    dbBackend: sanitizeDbBackend(record.dbBackend),
   };
   state.portfolio = resolveWorkingPortfolio(state);
   return state;

@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data/backends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Database Backends
+         * @description Return configured database backends and active R2 snapshot metadata.
+         */
+        get: operations["list_database_backends_api_v1_data_backends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data/backfill": {
         parameters: {
             query?: never;
@@ -1422,17 +1442,51 @@ export interface components {
          * @description Latest stored price date plus every provider's current health.
          */
         DataFreshness: {
+            /** Backend */
+            backend?: string | null;
             /** Latest Date */
             latest_date?: string | null;
             /** Primary */
             primary?: string | null;
             /** Providers */
             providers?: components["schemas"]["ProviderStatus"][];
+            /** Snapshot Version */
+            snapshot_version?: string | null;
             /**
              * Stale
              * @default false
              */
             stale: boolean;
+        };
+        /**
+         * DatabaseBackendOption
+         * @description One configured database backend option.
+         */
+        DatabaseBackendOption: {
+            /** Data As Of */
+            data_as_of?: string | null;
+            /** Engine */
+            engine: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Read Only */
+            read_only: boolean;
+            /** Snapshot Version */
+            snapshot_version?: string | null;
+        };
+        /**
+         * DatabaseBackendsResponse
+         * @description Configured database backends and the active selection for this request.
+         */
+        DatabaseBackendsResponse: {
+            /** Active Backend */
+            active_backend: string;
+            /** Backends */
+            backends: components["schemas"]["DatabaseBackendOption"][];
+            /** Default Backend */
+            default_backend: string;
         };
         /**
          * DefaultExcludedTicker
@@ -3435,6 +3489,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BacktestOptionsResponse"];
+                };
+            };
+        };
+    };
+    list_database_backends_api_v1_data_backends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseBackendsResponse"];
                 };
             };
         };

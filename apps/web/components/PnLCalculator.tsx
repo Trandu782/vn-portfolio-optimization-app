@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/Field";
 import { ChevronDownIcon, ChevronUpIcon } from "@/components/ui/Icons";
 import { evaluatePnl, type PnLResult } from "@/lib/api";
+import { useAppStore } from "@/lib/app-store-context";
 import { formatVnd, formatWeight } from "@/lib/format";
 import { usePortfolio } from "@/lib/portfolio-context";
 import { formatPercent } from "@/lib/user-settings";
@@ -78,6 +79,7 @@ function StatCard({
 
 export function PnLCalculator() {
   const { holdings, cash } = usePortfolio();
+  const { dbBackend } = useAppStore();
   const [result, setResult] = useState<PnLResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +115,7 @@ export function PnLCalculator() {
       active = false;
       clearTimeout(timer);
     };
-  }, [holdings, cash]);
+  }, [holdings, cash, dbBackend]);
 
   const warnings = result?.warnings ?? [];
 

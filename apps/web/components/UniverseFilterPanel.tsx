@@ -54,7 +54,7 @@ export function UniverseFilterPanel({
   onAddMany,
   onUniverse,
 }: UniverseFilterPanelProps) {
-  const { v2Filter, setV2Filter } = useAppStore();
+  const { v2Filter, setV2Filter, dbBackend } = useAppStore();
   const [sectors, setSectors] = useState<V2SectorsResponse | null>(null);
   const [universe, setUniverse] = useState<V2UniverseResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -78,7 +78,7 @@ export function UniverseFilterPanel({
         active = false;
       };
     },
-    [v2Filter.preset],
+    [v2Filter.preset, dbBackend],
   );
 
   useEffect(
@@ -128,7 +128,7 @@ export function UniverseFilterPanel({
         clearTimeout(timer);
       };
     },
-    [v2Filter],
+    [v2Filter, dbBackend],
   );
 
   const passingCount = universe?.kept?.length ?? 0;

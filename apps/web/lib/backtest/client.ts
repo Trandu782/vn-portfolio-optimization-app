@@ -3,6 +3,7 @@
  */
 
 import type { components } from "../schema";
+import { dbBackendFetchInit, dbBackendHeaders } from "../db-backend";
 import { getActiveSettings } from "../user-settings";
 
 import type {
@@ -30,7 +31,8 @@ export type BacktestApiResponse = BacktestResponse | BootstrapResponse;
 
 export async function fetchBacktestOptions(): Promise<BacktestOptionsResponse> {
   const res = await fetch("/api/v1/backtest/options", {
-    headers: { "Content-Type": "application/json" },
+    ...dbBackendFetchInit(),
+    headers: { "Content-Type": "application/json", ...dbBackendHeaders() },
   });
   if (!res.ok) {
     throw new Error(`Failed to load backtest options (${res.status})`);
@@ -53,7 +55,7 @@ export async function runBacktest(body: BacktestRequest): Promise<BacktestApiRes
   const res = await fetch("/api/v1/backtest", {
     method: "POST",
     cache: "no-store",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...dbBackendHeaders() },
     body: JSON.stringify(payload),
   });
   if (!res.ok) {

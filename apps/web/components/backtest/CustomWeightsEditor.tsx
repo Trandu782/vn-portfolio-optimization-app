@@ -20,6 +20,7 @@ import {
   type SymbolInfo,
 } from "@/lib/api";
 import type { StressTestPortfolioState } from "@/lib/app-store";
+import { useAppStore } from "@/lib/app-store-context";
 import {
   equalSplitWeightRows,
   normalizeWeightRowsTo100,
@@ -54,6 +55,7 @@ export function CustomWeightsEditor({
 }: CustomWeightsEditorProps) {
   const { evaluation, namedPortfolios } = usePortfolio();
   const { chosenWeights } = useOptimize();
+  const { dbBackend } = useAppStore();
 
   const [universeSymbols, setUniverseSymbols] = useState<SymbolInfo[]>([]);
   const [query, setQuery] = useState("");
@@ -77,7 +79,7 @@ export function CustomWeightsEditor({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [dbBackend]);
 
   const effectiveOptimized = useMemo(
     () => optimizedWeights ?? chosenWeights,

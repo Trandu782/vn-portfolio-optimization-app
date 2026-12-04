@@ -21,6 +21,7 @@ import { Card } from "@/components/ui/Card";
 import { inputClass } from "@/components/ui/Field";
 import { DownloadIcon, UploadIcon } from "@/components/ui/Icons";
 import { fetchSymbols, type HoldingValuation, type SymbolInfo } from "@/lib/api";
+import { useAppStore } from "@/lib/app-store-context";
 import { usePortfolio } from "@/lib/portfolio-context";
 import { holdingsToCsv, parseHoldingsCsv } from "@/lib/portfolio-csv";
 import { portfolioFromJson, portfolioToJson } from "@/lib/portfolio";
@@ -64,6 +65,7 @@ export function PortfolioBuilder() {
     exportLibraryJson,
     importLibraryJson,
   } = usePortfolio();
+  const { dbBackend } = useAppStore();
 
   const [search, setSearch] = useState("");
   const [universeSymbols, setUniverseSymbols] = useState<SymbolInfo[]>([]);
@@ -92,7 +94,7 @@ export function PortfolioBuilder() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [dbBackend]);
 
   const suggestions = useMemo(() => {
     const query = search.trim().toUpperCase();

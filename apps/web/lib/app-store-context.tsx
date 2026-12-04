@@ -23,7 +23,9 @@ import {
 
 import {
   evaluatePortfolio,
+  fetchDatabaseBackends,
   fetchSettingsMeta,
+  type DatabaseBackendsResponse,
   type OptimizeResult,
   type PortfolioEvaluation,
   type SettingsMeta,
@@ -40,6 +42,7 @@ import {
   type UniverseFilterState,
   type UniverseSelection,
 } from "./app-store";
+import { setActiveDbBackend, type DbBackendPreference } from "./db-backend";
 import {
   EMPTY_PORTFOLIO,
   portfolioLibraryFromJson,
@@ -111,6 +114,12 @@ export interface AppStoreValue {
   ready: boolean;
   updateSettings: (next: UserSettings) => void;
   resetSettings: () => void;
+  // -- database backend -----------------------------------------------------
+  dbBackend: DbBackendPreference;
+  dbBackends: DatabaseBackendsResponse | null;
+  activeDbBackend: string | null;
+  setDbBackend: (next: DbBackendPreference) => void;
+  refreshDbBackends: () => void;
 }
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);
@@ -149,13 +158,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bounds, setBounds] = useState<UserSettingsBounds | null>(null);
+  const [dbBackends, setDbBackends] = useState<DatabaseBackendsResponse | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Hydrate once from localStorage after mount so the server-rendered HTML and
   // the first client render match, then flip `hydrated` so nothing overwrites
   // saved data before it has been read.
   useEffect(() => {
-    setState(loadAppState(browserStorage()));
+    const loaded = loadAppState(browserStorage());
+    setActiveDbBackend(loaded.dbBackend);
+    setState(loaded);
     setHydrated(true);
   }, []);
 
@@ -203,7 +215,36 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [state.settings]);
 
-  // Revalue the portfolio (debounced) whenever holdings or cash change.
+  // Keep the non-React DB backend preference synced and load configured backends.
+  const refreshDbBackends = useCallback(() => {
+    fetchDatabaseBackends()
+      .then((meta) => {
+        setDbBackends(meta);
+        setState((current) => {
+          if (
+            current.dbBackend !== "default" &&
+            !meta.backends.some((option) => option.id === current.dbBackend)
+          ) {
+            setActiveDbBackend("default");
+            return { ...current, dbBackend: "default" };
+          }
+          return current;
+        });
+      })
+      .catch(() => {
+        // Backend diagnostics are optional if the API is temporarily unreachable.
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
+    setActiveDbBackend(state.dbBackend);
+    refreshDbBackends();
+  }, [hydrated, state.dbBackend, refreshDbBackends]);
+
+  // Revalue the portfolio (debounced) whenever holdings, cash, or DB backend change.
   useEffect(() => {
     if (!hydrated) {
       return;
@@ -242,7 +283,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         clearTimeout(timer.current);
       }
     };
-  }, [state.portfolio, hydrated]);
+  }, [state.portfolio, state.dbBackend, hydrated]);
 
   const setCash = useCallback((cash: number) => {
     const next = Number.isFinite(cash) ? Math.max(0, Math.trunc(cash)) : 0;
@@ -446,8 +487,22 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  const setDbBackend = useCallback((next: DbBackendPreference) => {
+    setActiveDbBackend(next);
+    setEvaluation(null);
+    setError(null);
+    setState((current) =>
+      current.dbBackend === next
+        ? current
+        : { ...current, dbBackend: next, optimize: null },
+    );
+  }, []);
+
   const holdings = state.portfolio.holdings;
   const symbols = useMemo(() => holdings.map((holding) => holding.symbol), [holdings]);
+  const activeDbBackend =
+    dbBackends?.active_backend ??
+    (state.dbBackend !== "default" ? state.dbBackend : dbBackends?.default_backend ?? null);
 
   const value = useMemo<AppStoreValue>(
     () => ({
@@ -494,6 +549,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       ready: state.settings !== null && bounds !== null,
       updateSettings,
       resetSettings,
+      dbBackend: state.dbBackend,
+      dbBackends,
+      activeDbBackend,
+      setDbBackend,
+      refreshDbBackends,
     }),
     [
       hydrated,
@@ -537,6 +597,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       bounds,
       updateSettings,
       resetSettings,
+      state.dbBackend,
+      dbBackends,
+      activeDbBackend,
+      setDbBackend,
+      refreshDbBackends,
     ],
   );
 

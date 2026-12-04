@@ -53,7 +53,7 @@ export function StressTestSection({
   end,
   windowError = null,
 }: StressTestSectionProps) {
-  const { stressTestPortfolio, setStressTestPortfolio } = useAppStore();
+  const { stressTestPortfolio, setStressTestPortfolio, dbBackend } = useAppStore();
   const { selection } = useUniverse();
 
   const [sectors, setSectors] = useState<Record<string, string>>({});
@@ -83,7 +83,7 @@ export function StressTestSection({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [dbBackend]);
 
   const validation = useMemo(
     () => validateCustomWeightRows(stressTestPortfolio.rows),
