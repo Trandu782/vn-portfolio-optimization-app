@@ -132,7 +132,7 @@ jobs:
         if: env.STORAGE == 'r2'
         run: |
           python scripts/r2_snapshot.py pull --out "${WORK_DB}" --allow-missing
-          DATABASE_URL="sqlite:////${WORK_DB#/}" python -m alembic -c packages/data/alembic.ini upgrade head
+          (cd packages/data && DATABASE_URL="sqlite:////${WORK_DB#/}" python -m alembic upgrade head)
 
       - name: Run V2 precompute
         shell: bash
