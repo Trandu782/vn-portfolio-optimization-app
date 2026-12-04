@@ -83,7 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(list(argv) if argv is not None else None)
     settings = get_settings()
     context = DataContext(settings)
-    if args.create_schema:
+    if args.create_schema and context.engine is not None:
         create_all(context.engine)
 
     results: list[SymbolSyncResult] = []

@@ -81,10 +81,11 @@ source:
 | `alembic` + `mako` + `markupsafe` | 2.9 MB |
 | `fastapi` + `starlette` | 2.4 MB |
 | `httpx` + `httpcore` + `h11` + `anyio` + `certifi` + `idna` | 4.2 MB |
+| `zstandard` | ≈ 1.5 MB |
 | other (click, colorama, annotated_types, greenlet-ish) | ~1.2 MB |
-| **Runtime dependencies** | **≈ 182 MB** |
+| **Runtime dependencies** | **≈ 183.5 MB** |
 | App + workspace source (`apps/api`, `packages/core`, `packages/data`) | ≈ 0.5 MB |
-| **Projected function bundle** | **≈ 183 MB** uncompressed (plus optional `.pyc` bytecode) |
+| **Projected function bundle** | **≈ 184 MB** uncompressed (plus optional `.pyc` bytecode) |
 
 That is comfortably inside the 500 MB Python limit and just under the 250 MB
 general limit that applies to other runtimes. The local measurement is a
@@ -492,3 +493,84 @@ Verify: `SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public
 (all `true`) and `SELECT count(*) FROM pg_policies WHERE schemaname = 'public';`
 (zero). `anon`/`authenticated` then receive `permission denied` for reads, writes
 and truncates, while `postgres`/`service_role` read and write normally.
+
+## Cloudflare R2 SQLite Snapshot Backend ($0 Egress)
+
+Production supports serving read-only compressed SQLite snapshots from a private
+**Cloudflare R2** bucket (`$0` egress, `$0/month` within R2 Free Tier 10 GB storage
+and Class A/B request limits). GitHub Actions (`precompute_v2.yml`) is the sole
+weekday writer; Vercel FastAPI (`sin1`) polls `manifest.json` every 5 minutes
+(`If-None-Match` / `304`) and stream-decompresses new `.db.zst` snapshots into
+`/tmp/vnopt-r2/` with strict 1.0× uncompressed peak `/tmp` usage.
+
+### 1. Provision Cloudflare R2
+
+1. Create a private R2 bucket (e.g. `vnopt-db`, APAC region).
+2. Add an **Object Lifecycle Rule** on prefix `snapshots/` to expire objects after
+   **30 days** (alongside `--keep 30` in `scripts/r2_snapshot.py push`).
+3. Create **two scoped API tokens** for that bucket:
+   - **Read-Only token** (`Object Read only`) → set on **Vercel** (`R2_ACCESS_KEY_ID`,
+     `R2_SECRET_ACCESS_KEY`).
+   - **Read + Write token** (`Object Read & Write`) → set on **GitHub Actions**
+     secrets (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) and used locally for the
+     one-time migration.
+
+### 2. R2 Environment Variables
+
+| Variable | Where | Required | Notes |
+| --- | --- | --- | --- |
+| `R2_ACCOUNT_ID` | Vercel API + GHA | yes | Cloudflare account ID (used for `https://<id>.r2.cloudflarestorage.com`). |
+| `R2_BUCKET` | Vercel API + GHA | yes | Bucket name (e.g. `vnopt-db`). |
+| `R2_ACCESS_KEY_ID` | Vercel API (RO) + GHA (RW) | yes | Scoped R2 S3 access key ID. |
+| `R2_SECRET_ACCESS_KEY` | Vercel API (RO) + GHA (RW) | yes | Scoped R2 S3 secret access key. |
+| `VNOPT_DEFAULT_DB_BACKEND` | Vercel API | recommended | Set `cloudflare_r2` during dual-DB validation so default traffic incurs 0 B Supabase egress. |
+| `R2_MANIFEST_KEY` | Vercel API + GHA | no | Defaults to `manifest.json`. |
+| `R2_CACHE_DIR` | Vercel API | no | Defaults to `/tmp/vnopt-r2`. |
+| `R2_MANIFEST_TTL_SECONDS` | Vercel API | no | Defaults to `300` (5-minute conditional `ETag` poll). |
+| `R2_ENDPOINT_URL` | local test | no | Optional custom S3/MinIO endpoint override. |
+
+### 3. One-Time Export from Supabase & Initial Push
+
+Run from a machine with the Read+Write R2 credentials and Supabase **session-pooler**
+URL (`port 5432`):
+
+```sh
+python scripts/r2_snapshot.py export-from-pg \
+  --pg-url "$SUPABASE_SESSION_URL" \
+  --out /tmp/vnopt_export.db
+
+DATABASE_URL=sqlite:////tmp/vnopt_export.db python scripts/verify_v2_db.py
+python scripts/r2_snapshot.py push /tmp/vnopt_export.db --promote --keep 30
+```
+
+`export-from-pg` applies Alembic `upgrade head`, streams every table in batches of
+5,000 rows, runs `PRAGMA integrity_check` + `PRAGMA foreign_key_check`, and aborts
+if any table's row count disagrees with Postgres.
+
+### 4. Dual-Backend Side-by-Side Validation & Supabase Cutover
+
+1. Keep `DATABASE_URL` configured on Vercel alongside the `R2_*` variables and
+   `VNOPT_DEFAULT_DB_BACKEND=cloudflare_r2`.
+2. Deploy API and Web (`vercel --prod`). While 2+ backends are configured:
+   - Default traffic hits **Cloudflare R2** (`0 B` Supabase egress; the Postgres
+     engine is lazily initialized and never connects unless explicitly requested).
+   - `DataFreshnessBadge` in the navbar and the **Database Connection** card on
+     `/settings` allow one-click switching between **Cloudflare R2** and **Supabase**
+     via `X-Database-Backend` (with `Cache-Control: private, max-age=0, must-revalidate`).
+3. Compare Portfolio, P&L, Optimize, Sector, Fundamentals, Risk, Backtest, and
+   Rebalance side-by-side, and trigger a manual `precompute_v2.yml` dispatch
+   (`storage=r2`) to confirm automatic 5-minute snapshot rollout.
+4. **Decommission Supabase**:
+   - Delete `DATABASE_URL` from Vercel API environment variables (both Production
+     and Preview) and GitHub repository secrets.
+   - Redeploy Vercel API (`vercel --prod`). With only `cloudflare_r2` configured,
+     the UI switcher automatically collapses to a static status badge and full
+     `public, max-age=60, s-maxage=300` Edge caching activates.
+   - Pause the Supabase project for 1 week, then delete it.
+
+### 5. Snapshot Operations & Rollback
+
+```sh
+python scripts/r2_snapshot.py list
+python scripts/r2_snapshot.py rollback --version 20261204T130000Z
+```
