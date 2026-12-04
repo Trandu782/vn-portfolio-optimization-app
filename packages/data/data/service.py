@@ -51,15 +51,23 @@ class DataService:
         fallback: FallbackProvider,
         settings: DataSettings,
         today_provider: Callable[[], date] | None = None,
+        read_only: bool = False,
     ) -> None:
         self._session_factory = session_factory
         self._sync = sync_service
         self._fallback = fallback
         self._settings = settings
         self._today: Callable[[], date] = today_provider or date.today
+        self._read_only = read_only
         self._symbol_cache: dict[str, SymbolInfo] = {}
         self._v2_price_cache: dict[tuple[str, date, date], tuple[PriceSeries, bool]] = {}
         self._v2_cache_stamp: tuple[date | None, date] | None = None
+
+    def clear_caches(self) -> None:
+        """Clear in-memory symbol and V2 price caches (e.g. after an R2 snapshot swap)."""
+        self._symbol_cache.clear()
+        self._v2_price_cache.clear()
+        self._v2_cache_stamp = None
 
     @property
     def today(self) -> date:
@@ -77,7 +85,7 @@ class DataService:
             repository = SqlSymbolRepository(session)
             empty = repository.count() == 0
             symbols = repository.list(exchange)
-        if empty:
+        if empty and not self._read_only:
             self._sync.sync_reference_data()
             with session_scope(self._session_factory) as session:
                 symbols = SqlSymbolRepository(session).list(exchange)
@@ -123,7 +131,7 @@ class DataService:
         code = index_code.strip().upper()
         with session_scope(self._session_factory) as session:
             members = SqlConstituentRepository(session).get(code)
-        if not members:
+        if not members and not self._read_only:
             self._sync.ensure_index_constituents(code)
             with session_scope(self._session_factory) as session:
                 members = SqlConstituentRepository(session).get(code)
@@ -200,7 +208,7 @@ class DataService:
         range_start = start or (range_end - timedelta(days=self._settings.on_demand_history_days))
         status = "ok"
         warnings: list[str] = []
-        if ensure:
+        if ensure and not self._read_only:
             # An explicit ``start`` means the caller needs data from that date:
             # extend the stored history if it begins later. Without ``start`` we
             # only ensure any data exists (the portfolio/P&L views need the latest
@@ -494,7 +502,7 @@ class DataService:
             if start is not None
             else not self._has_index(code)
         )
-        if needs_sync:
+        if needs_sync and not self._read_only:
             benchmark = BENCHMARK_BY_CODE.get(code)
             if benchmark is not None:
                 result = self._sync.sync_benchmark(benchmark, start=start)

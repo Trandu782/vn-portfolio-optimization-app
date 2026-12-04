@@ -9,7 +9,7 @@ are derived on read from the adjusted close (D-003). Nothing here fetches from t
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 
 from pydantic import BaseModel, Field
@@ -484,10 +484,12 @@ class AnalyticsService:
         """
         benchmark_code = _normalize_benchmark(request.benchmark)
         data_as_of = self._latest_data_as_of(benchmark_code)
+        namespace = _session_namespace(self._session_factory)
         return cached_build(
-            _request_key(request, benchmark_code),
+            _request_key(request, benchmark_code, namespace=namespace),
             data_as_of,
             lambda: self.build(request),
+            namespace=namespace,
         )
 
     def _latest_data_as_of(self, benchmark_code: str) -> date | None:
@@ -500,11 +502,28 @@ class AnalyticsService:
         return max(dates) if dates else None
 
 
+def _session_namespace(session_factory: sessionmaker[Session]) -> tuple[str, ...]:
+    """Return a hashable cache namespace isolating backends and R2 snapshot versions."""
+    explicit = getattr(session_factory, "cache_key", None)
+    if explicit is not None:
+        if isinstance(explicit, tuple):
+            return tuple(str(part) for part in explicit)
+        return (str(explicit),)
+    kw = getattr(session_factory, "kw", None)
+    bind = kw.get("bind") if isinstance(kw, Mapping) else None
+    url = str(getattr(bind, "url", "")) if bind is not None else ""
+    return (url or str(id(session_factory)),)
+
+
 def _request_key(
-    request: AnalyticsRequest, benchmark_code: str
+    request: AnalyticsRequest,
+    benchmark_code: str,
+    *,
+    namespace: Hashable = (),
 ) -> tuple[object, ...]:
     """Return a hashable cache key from the request settings (no per-request fields)."""
     return (
+        namespace,
         benchmark_code,
         request.timeframe,
         request.custom_start,

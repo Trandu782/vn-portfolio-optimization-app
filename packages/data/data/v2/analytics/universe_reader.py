@@ -80,11 +80,11 @@ def join_labels(values: Sequence[str]) -> str | None:
 
 
 _snapshot_cache: dict[
-    tuple[int, str, bool, bool],
+    tuple[object, str, bool, bool],
     tuple[tuple[date | None, int, int, int, int], UniverseSnapshot],
 ] = {}
 _flags_cache: dict[
-    tuple[int, str, bool, bool],
+    tuple[object, str, bool, bool],
     tuple[
         tuple[date | None, int, date | None],
         tuple[dict[str, AdjustmentQualityFlag], bool, bool],
@@ -92,8 +92,12 @@ _flags_cache: dict[
 ] = {}
 
 
-def _factory_key(session_factory: sessionmaker[Session]) -> tuple[int, str]:
-    bind = session_factory.kw.get("bind")
+def _factory_key(session_factory: sessionmaker[Session]) -> tuple[object, str]:
+    explicit = getattr(session_factory, "cache_key", None)
+    if explicit is not None:
+        return ("managed", str(explicit))
+    kw = getattr(session_factory, "kw", None)
+    bind = kw.get("bind") if isinstance(kw, Mapping) else None
     url = str(getattr(bind, "url", "")) if bind is not None else ""
     return id(session_factory), url
 

@@ -28,29 +28,31 @@ DEFAULT_CACHE_MAXSIZE = 64
 
 @dataclass(frozen=True)
 class _CacheEntry:
-    """One cached payload plus the data date it was built against."""
+    """One cached payload plus the namespace and data date it was built against."""
 
+    namespace: Hashable
     data_as_of: date | None
     payload: AnalyticsPayload
 
 
 #: Process-wide bounded LRU cache, guarded by ``_cache_lock``.
 _cache: OrderedDict[tuple[Hashable, ...], _CacheEntry] = OrderedDict()
-_latest_data_as_of: date | None = None
+_latest_data_as_of: dict[Hashable, date] = {}
 _cache_lock = threading.Lock()
 
 
-def _evict_stale_locked(data_as_of: date | None) -> None:
-    """Evict older-snapshot entries whenever ``data_as_of`` advances."""
-    global _latest_data_as_of
+def _evict_stale_locked(namespace: Hashable, data_as_of: date | None) -> None:
+    """Evict older-snapshot entries in ``namespace`` whenever its ``data_as_of`` advances."""
     if data_as_of is None:
         return
-    if _latest_data_as_of is None or data_as_of > _latest_data_as_of:
-        _latest_data_as_of = data_as_of
+    prev = _latest_data_as_of.get(namespace)
+    if prev is None or data_as_of > prev:
+        _latest_data_as_of[namespace] = data_as_of
         stale_keys = [
             key
             for key, entry in _cache.items()
-            if entry.data_as_of is None or entry.data_as_of < data_as_of
+            if entry.namespace == namespace
+            and (entry.data_as_of is None or entry.data_as_of < data_as_of)
         ]
         for key in stale_keys:
             _cache.pop(key, None)
@@ -62,6 +64,7 @@ def cached_build(
     build: Callable[[], AnalyticsPayload],
     *,
     maxsize: int = DEFAULT_CACHE_MAXSIZE,
+    namespace: Hashable = (),
 ) -> tuple[AnalyticsPayload, bool, float]:
     """Return ``(payload, from_cache, elapsed_ms)``, building only on a miss.
 
@@ -71,9 +74,9 @@ def cached_build(
     """
     limit = max(1, maxsize)
     with _cache_lock:
-        _evict_stale_locked(data_as_of)
+        _evict_stale_locked(namespace, data_as_of)
         entry = _cache.get(key)
-        if entry is not None and entry.data_as_of == data_as_of:
+        if entry is not None and entry.namespace == namespace and entry.data_as_of == data_as_of:
             _cache.move_to_end(key)
             return entry.payload, True, 0.0
 
@@ -82,8 +85,8 @@ def cached_build(
     elapsed_ms = (perf_counter() - started) * 1000.0
 
     with _cache_lock:
-        _evict_stale_locked(data_as_of)
-        _cache[key] = _CacheEntry(data_as_of=data_as_of, payload=payload)
+        _evict_stale_locked(namespace, data_as_of)
+        _cache[key] = _CacheEntry(namespace=namespace, data_as_of=data_as_of, payload=payload)
         _cache.move_to_end(key)
         while len(_cache) > limit:
             _cache.popitem(last=False)
@@ -98,10 +101,9 @@ def cache_size() -> int:
 
 def clear_analytics_cache() -> None:
     """Drop every cached payload and universe snapshot (used by tests)."""
-    global _latest_data_as_of
     with _cache_lock:
         _cache.clear()
-        _latest_data_as_of = None
+        _latest_data_as_of.clear()
     clear_universe_cache()
 
 
