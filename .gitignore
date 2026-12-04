@@ -34,6 +34,7 @@ apps/web/lib/schema.check.d.ts
 # Local deployment cheatsheet: plaintext DATABASE_URL (with password) and
 # REFRESH_TOKEN. Never commit it; rotate both values if it ever gets pushed.
 Deployment prerequisite.txt
+R2_cloudfare_token.txt
 
 # Local scratch notes that must not ship.
 V2 update.txt

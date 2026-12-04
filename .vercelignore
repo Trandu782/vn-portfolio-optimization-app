@@ -40,6 +40,7 @@ tests/
 .env.*
 .env.local
 Deployment prerequisite.txt
+R2_cloudfare_token.txt
 V2 update.txt
 
 # Repository metadata, docs and operator scripts are not needed at runtime
