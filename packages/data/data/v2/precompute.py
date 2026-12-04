@@ -345,6 +345,7 @@ class V2PrecomputeService:
         members: str | None = None,
         as_of: date | None = None,
         only_unpriced: bool = False,
+        time_budget_minutes: float | None = None,
     ) -> PrecomputeReport:
         """Run every step and return one report.
 
@@ -382,6 +383,11 @@ class V2PrecomputeService:
             raise ValueError("mode must be 'incremental' or 'full'")
         target = self._resolve_target(as_of)
         fetch_start = start or self._backfill_start
+        deadline = (
+            time.monotonic() + time_budget_minutes * 60.0
+            if time_budget_minutes is not None and time_budget_minutes > 0
+            else None
+        )
         force_profiles = profiles if profiles is not None else (mode == "full" and limit is None)
         report = PrecomputeReport(mode=mode, as_of=target, started_at=utcnow())
 
@@ -415,12 +421,18 @@ class V2PrecomputeService:
             universe=universe,
             refresh_profiles=force_profiles,
             only_unpriced=only_unpriced,
+            deadline_monotonic=deadline,
         )
         report.steps.append(_timed(price_result.step, t0))
 
         t0 = time.perf_counter()
         profile_result = self._run_profile_sync(
-            target, limit=limit, force=force_profiles, start=fetch_start, universe=universe
+            target,
+            limit=limit,
+            force=force_profiles,
+            start=fetch_start,
+            universe=universe,
+            deadline_monotonic=deadline,
         )
         report.steps.append(_timed(profile_result.step, t0))
 
@@ -434,7 +446,13 @@ class V2PrecomputeService:
         report.steps.append(_timed(liq_step, t0))
 
         t0 = time.perf_counter()
-        ratios_step = self._sync_ratios(target, mode=mode, limit=limit, universe=universe)
+        ratios_step = self._sync_ratios(
+            target,
+            mode=mode,
+            limit=limit,
+            universe=universe,
+            deadline_monotonic=deadline,
+        )
         report.steps.append(_timed(ratios_step, t0))
 
         skip_ratio_agg = False
@@ -710,6 +728,7 @@ class V2PrecomputeService:
         universe: Sequence[TickerRecord] | None = None,
         refresh_profiles: bool = False,
         only_unpriced: bool = False,
+        deadline_monotonic: float | None = None,
     ) -> _PriceBackfillResult:
         """Fetch and store adjusted daily bars concurrently, returning updated/rebased sets."""
         master = self._master_or(universe)
@@ -794,20 +813,29 @@ class V2PrecomputeService:
             )
 
         concurrency = max(1, self._settings.precompute_concurrency)
-        if concurrency > 1 and total > 1:
-            with ThreadPoolExecutor(max_workers=concurrency) as executor:
-                futures = [executor.submit(_fetch, ticker) for ticker in tickers]
-                fetched_items = [future.result() for future in futures]
-        else:
-            fetched_items = [_fetch(ticker) for ticker in tickers]
-
         processed = 0
         fetched = 0
         failures = 0
         updated: set[str] = set()
         rebased: set[str] = set()
+        budget_stopped = False
         for batch_start in range(0, total, _PRICE_COMMIT_BATCH_SIZE):
-            batch = fetched_items[batch_start : batch_start + _PRICE_COMMIT_BATCH_SIZE]
+            if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+                self._log.warning(
+                    "prices soft time budget reached after %d/%d tickers; stopping cleanly",
+                    batch_start,
+                    total,
+                )
+                budget_stopped = True
+                break
+            chunk_tickers = tickers[batch_start : batch_start + _PRICE_COMMIT_BATCH_SIZE]
+            if concurrency > 1 and len(chunk_tickers) > 1:
+                with ThreadPoolExecutor(max_workers=concurrency) as executor:
+                    futures = [executor.submit(_fetch, ticker) for ticker in chunk_tickers]
+                    batch = [future.result() for future in futures]
+            else:
+                batch = [_fetch(ticker) for ticker in chunk_tickers]
+
             committed: list[tuple[_PreparedPriceFetch, bool]] = []
             try:
                 with session_scope(self._session_factory) as session:
@@ -857,6 +885,8 @@ class V2PrecomputeService:
                     )
 
         message = f"{fetched} bars for {processed} tickers; {failures} failed"
+        if budget_stopped:
+            message += " (soft time budget reached)"
         step = StepResult(name="prices", ok=failures == 0, processed=processed, message=message)
         return _PriceBackfillResult(step=step, updated=updated, rebased=rebased)
 
@@ -1191,6 +1221,7 @@ class V2PrecomputeService:
         force: bool,
         start: date,
         universe: Sequence[TickerRecord] | None = None,
+        deadline_monotonic: float | None = None,
     ) -> _ProfileSyncResult:
         master = self._master_or(universe)
         with session_scope(self._session_factory) as session:
@@ -1204,6 +1235,9 @@ class V2PrecomputeService:
         partial = 0
         updated: set[str] = set()
         for record in master:
+            if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+                self._log.warning("profiles soft time budget reached; stopping cleanly")
+                break
             if limit is not None and processed >= limit:
                 break
             ticker = record.ticker
@@ -1367,6 +1401,7 @@ class V2PrecomputeService:
         mode: str,
         limit: int | None,
         universe: Sequence[TickerRecord] | None = None,
+        deadline_monotonic: float | None = None,
     ) -> StepResult:
         """Fetch and store per-ticker ratios.
 
@@ -1426,6 +1461,9 @@ class V2PrecomputeService:
         failures = 0
         written = 0
         for idx, ticker in enumerate(candidates, start=1):
+            if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+                self._log.warning("ratios soft time budget reached; stopping cleanly")
+                break
             added = 0
             try:
                 if incremental:

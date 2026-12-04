@@ -100,6 +100,12 @@ def _build_parser() -> argparse.ArgumentParser:
             "corporate actions (no network, no price re-download). Requires --members."
         ),
     )
+    parser.add_argument(
+        "--time-budget-minutes",
+        type=float,
+        default=None,
+        help="Soft wall-clock budget in minutes; stops fetching new tickers cleanly.",
+    )
     return parser
 
 
@@ -198,6 +204,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 members=args.members,
                 as_of=as_of,
                 only_unpriced=args.unpriced,
+                time_budget_minutes=args.time_budget_minutes,
             )
     finally:
         if context is not None and hasattr(context.http, "close"):
