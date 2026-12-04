@@ -20,6 +20,7 @@ from app.api.v1.risk import router as risk_router
 from app.api.v1.settings import router as settings_router
 from app.api.v1.universe import router as universe_router
 from app.api.v1.v2 import router as v2_router
+from app.backend_middleware import DatabaseBackendMiddleware
 from app.security import (
     BodySizeLimitMiddleware,
     RateLimitMiddleware,
@@ -80,7 +81,8 @@ def create_app() -> FastAPI:
         )
 
     # Middlewares wrap in reverse registration order, so CORSMiddleware runs outermost
-    # and BodySizeLimitMiddleware runs closest to the router.
+    # and DatabaseBackendMiddleware runs closest to the router.
+    application.add_middleware(DatabaseBackendMiddleware)
     application.add_middleware(BodySizeLimitMiddleware)
     application.add_middleware(
         RateLimitMiddleware, enabled=settings.rate_limit_enabled
@@ -91,7 +93,13 @@ def create_app() -> FastAPI:
         allow_origins=settings.parsed_cors_origins(),
         allow_credentials=False,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "Authorization", "X-Refresh-Token"],
+        allow_headers=[
+            "Content-Type",
+            "Authorization",
+            "X-Refresh-Token",
+            "X-Database-Backend",
+        ],
+        expose_headers=["X-Database-Backend-Active", "X-Snapshot-Version"],
     )
 
     application.include_router(health_router, prefix=API_V1_PREFIX)

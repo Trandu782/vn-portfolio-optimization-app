@@ -53,7 +53,9 @@ _DELISTED_TYPES = frozenset({"delisted", "delisting", "removed"})
 _OPTIONS_CACHE_CONTROL = "public, max-age=3600, s-maxage=43200, stale-while-revalidate=86400"
 _MAX_BENCHMARK_CACHE_ENTRIES = 64
 _benchmark_cache_lock = threading.Lock()
-_benchmark_cache: OrderedDict[tuple[str, date, date, date | None], PriceSeries] = OrderedDict()
+_benchmark_cache: OrderedDict[
+    tuple[str, str | None, str, date, date, date | None], PriceSeries
+] = OrderedDict()
 
 
 def clear_backtest_benchmark_cache() -> None:
@@ -99,7 +101,8 @@ def _get_cached_benchmark(
     end: date,
     data_as_of: date | None,
 ) -> PriceSeries:
-    key = (benchmark, start, end, data_as_of)
+    ctx = get_context()
+    key = (ctx.backend_id, ctx.snapshot_version, benchmark, start, end, data_as_of)
     with _benchmark_cache_lock:
         cached = _benchmark_cache.get(key)
         if cached is not None:

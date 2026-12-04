@@ -95,6 +95,8 @@ class DataFreshness(BaseModel):
     primary: str | None = None
     stale: bool = False
     providers: list[ProviderStatus] = Field(default_factory=list)
+    backend: str | None = None
+    snapshot_version: str | None = None
 
 
 class FailoverEvent(BaseModel):

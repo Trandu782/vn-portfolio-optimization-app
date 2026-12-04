@@ -156,6 +156,11 @@ class DataContextRegistry:
         with self._lock:
             return list(self._contexts.keys())
 
+    def get_if_initialized(self, backend_id: str) -> DataContext | None:
+        """Return an already-initialized :class:`DataContext` without creating one."""
+        with self._lock:
+            return self._contexts.get(backend_id)
+
     def register_for_test(self, backend_id: str, context: DataContext) -> None:
         """Inject a pre-built context for tests without touching external DBs."""
         with self._lock:

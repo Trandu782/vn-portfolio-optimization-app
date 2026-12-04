@@ -353,14 +353,14 @@ def test_v2_read_endpoints_emit_edge_cache_control_headers(client: TestClient) -
 
 
 def test_freshness_and_options_emit_cache_control_headers(client: TestClient) -> None:
-    """Freshness and options/symbols endpoints emit public s-maxage headers."""
-    resp = client.get("/api/v1/data/freshness")
-    assert resp.status_code == 200
-    cc = resp.headers.get("cache-control", "")
-    assert "public" in cc and "s-maxage=300" in cc
+    """Freshness, symbols, and options endpoints emit public s-maxage headers."""
+    for path in ("/api/v1/data/freshness", "/api/v1/symbols"):
+        resp = client.get(path)
+        assert resp.status_code == 200, path
+        cc = resp.headers.get("cache-control", "")
+        assert "public" in cc and "s-maxage=300" in cc, (path, cc)
 
     for path in (
-        "/api/v1/symbols",
         "/api/v1/optimize/options",
         "/api/v1/risk/options",
         "/api/v1/rebalance/options",

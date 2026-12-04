@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from core.settings import Settings as CoreSettings
 from core.validation import MarketDate, TickerSymbol, validate_ticker_symbol
-from data.context import get_context
+from data.context import get_active_backend_id, get_context, get_registry
 from data.models import (
     DataFreshness,
     PriceSeries,
@@ -83,6 +83,47 @@ class SymbolListResponse(BaseModel):
     symbols: list[SymbolInfo]
 
 
+class DatabaseBackendOption(BaseModel):
+    """One configured database backend option."""
+
+    id: str
+    label: str
+    engine: str
+    read_only: bool
+    snapshot_version: str | None = None
+    data_as_of: date | None = None
+
+
+class DatabaseBackendsResponse(BaseModel):
+    """Configured database backends and the active selection for this request."""
+
+    default_backend: str
+    active_backend: str
+    backends: list[DatabaseBackendOption]
+
+
+@router.get("/data/backends", response_model=DatabaseBackendsResponse)
+def list_database_backends(response: Response) -> DatabaseBackendsResponse:
+    """Return configured database backends and active R2 snapshot metadata."""
+    registry = get_registry()
+    response.headers["Cache-Control"] = "no-store"
+    return DatabaseBackendsResponse(
+        default_backend=registry.resolved_default_backend(),
+        active_backend=get_active_backend_id(),
+        backends=[
+            DatabaseBackendOption(
+                id=info.id,
+                label=info.label,
+                engine=info.engine,
+                read_only=info.read_only,
+                snapshot_version=info.snapshot_version,
+                data_as_of=info.data_as_of,
+            )
+            for info in registry.list_backends()
+        ],
+    )
+
+
 @router.get("/symbols", response_model=SymbolListResponse)
 def list_symbols(
     response: Response,
@@ -92,7 +133,7 @@ def list_symbols(
     """Return the stored symbols."""
     symbols = service.list_symbols(exchange)
     response.headers["Cache-Control"] = (
-        "public, max-age=3600, s-maxage=43200, stale-while-revalidate=86400"
+        "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
     )
     return SymbolListResponse(exchange=exchange, count=len(symbols), symbols=symbols)
 
@@ -143,6 +184,13 @@ def data_freshness(
 ) -> DataFreshness:
     """Return the latest stored price date and the freshest price source."""
     freshness = service.data_freshness()
+    ctx = get_context()
+    freshness = freshness.model_copy(
+        update={
+            "backend": ctx.backend_id,
+            "snapshot_version": ctx.snapshot_version,
+        }
+    )
     response.headers["Cache-Control"] = (
         "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
     )
@@ -216,6 +264,15 @@ def refresh(
     time_budget: Annotated[float | None, Query(gt=0, le=110.0)] = None,
 ) -> RefreshResult:
     """Run a bounded incremental sync batch and report what remains."""
+    ctx = get_context()
+    if ctx.read_only:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"Database backend '{ctx.backend_id}' is read-only; "
+                "run the precompute_v2 GitHub Actions workflow to update data."
+            ),
+        )
     return sync.refresh_batch(cursor=cursor, limit=limit, time_budget=time_budget)
 
 
@@ -262,6 +319,15 @@ def backfill(
     sync: Annotated[SyncService, Depends(get_sync_service)],
 ) -> BackfillResponse:
     """Run an incremental on-demand backfill for the requested symbols."""
+    ctx = get_context()
+    if ctx.read_only:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"Database backend '{ctx.backend_id}' is read-only; "
+                "run the precompute_v2 GitHub Actions workflow to update data."
+            ),
+        )
     codes = [code.strip().upper() for code in request.symbols if code.strip()]
     results: list[BackfillSymbolResult] = []
     for code in codes:
