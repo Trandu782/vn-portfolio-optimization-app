@@ -32,6 +32,9 @@ def connect_args_for(database_url: str) -> dict[str, object]:
     connect_args: dict[str, object] = {}
     if database_url.startswith("sqlite"):
         connect_args["check_same_thread"] = False
+        lowered = database_url.lower()
+        if "uri=true" in lowered or ("mode=ro" in lowered and "immutable=1" in lowered):
+            connect_args["uri"] = True
     elif database_url.startswith("postgresql+psycopg"):
         connect_args["prepare_threshold"] = None
         parsed = make_url(database_url)

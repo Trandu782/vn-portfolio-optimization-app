@@ -83,10 +83,105 @@ class DataSettings(BaseSettings):
     sync_time_budget_seconds: int = 45
     on_demand_history_days: int = 365
 
+    # Cloudflare R2 compressed SQLite snapshot backend (optional; zero-egress
+    # production read store). Accepts both bare R2_* and VNOPT_R2_* env vars.
+    r2_account_id: str = Field(
+        default="",
+        validation_alias=AliasChoices("R2_ACCOUNT_ID", "VNOPT_R2_ACCOUNT_ID"),
+    )
+    r2_bucket: str = Field(
+        default="",
+        validation_alias=AliasChoices("R2_BUCKET", "VNOPT_R2_BUCKET"),
+    )
+    r2_access_key_id: str = Field(
+        default="",
+        validation_alias=AliasChoices("R2_ACCESS_KEY_ID", "VNOPT_R2_ACCESS_KEY_ID"),
+    )
+    r2_secret_access_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("R2_SECRET_ACCESS_KEY", "VNOPT_R2_SECRET_ACCESS_KEY"),
+    )
+    r2_endpoint_url: str = Field(
+        default="",
+        validation_alias=AliasChoices("R2_ENDPOINT_URL", "VNOPT_R2_ENDPOINT_URL"),
+    )
+    r2_manifest_key: str = Field(
+        default="manifest.json",
+        validation_alias=AliasChoices("R2_MANIFEST_KEY", "VNOPT_R2_MANIFEST_KEY"),
+    )
+    r2_cache_dir: str = Field(
+        default="/tmp/vnopt-r2",
+        validation_alias=AliasChoices("R2_CACHE_DIR", "VNOPT_R2_CACHE_DIR"),
+    )
+    r2_manifest_ttl_seconds: int = Field(
+        default=300,
+        validation_alias=AliasChoices("R2_MANIFEST_TTL_SECONDS", "VNOPT_R2_MANIFEST_TTL_SECONDS"),
+    )
+    default_db_backend: str = Field(
+        default="",
+        validation_alias=AliasChoices("VNOPT_DEFAULT_DB_BACKEND", "DEFAULT_DB_BACKEND"),
+    )
+
     @property
     def provider_ids(self) -> list[str]:
         """Return the configured provider ids in failover order."""
         return [part.strip() for part in self.provider_order.split(",") if part.strip()]
+
+    @property
+    def r2_configured(self) -> bool:
+        """Return True when all required Cloudflare R2 settings are populated."""
+        has_endpoint = bool(self.r2_account_id.strip() or self.r2_endpoint_url.strip())
+        return bool(
+            has_endpoint
+            and self.r2_bucket.strip()
+            and self.r2_access_key_id.strip()
+            and self.r2_secret_access_key.strip()
+        )
+
+    @property
+    def supabase_configured(self) -> bool:
+        """Return True when ``database_url`` points at a Postgres database."""
+        return self.database_url.strip().lower().startswith("postgresql")
+
+    @property
+    def resolved_r2_endpoint_url(self) -> str:
+        """Return the S3-compatible endpoint URL for Cloudflare R2."""
+        explicit = self.r2_endpoint_url.strip().rstrip("/")
+        if explicit:
+            return explicit
+        account = self.r2_account_id.strip()
+        if not account:
+            return ""
+        return f"https://{account}.r2.cloudflarestorage.com"
+
+    def configured_backends(self) -> list[str]:
+        """Return the active database backend IDs in display priority order."""
+        backends: list[str] = []
+        if self.r2_configured:
+            backends.append("cloudflare_r2")
+        if self.supabase_configured:
+            backends.append("supabase")
+        explicit = self.default_db_backend.strip().lower()
+        if (not self.r2_configured and not self.supabase_configured) or explicit == "local":
+            backends.append("local")
+        return backends
+
+    def resolved_default_backend(self) -> str:
+        """Return the effective default backend ID from settings."""
+        configured = self.configured_backends()
+        explicit = self.default_db_backend.strip().lower()
+        if explicit:
+            if explicit not in configured:
+                raise ValueError(
+                    f"Configured default backend {explicit!r} is not available "
+                    f"(configured: {configured})"
+                )
+            return explicit
+        if "cloudflare_r2" in configured:
+            return "cloudflare_r2"
+        if "supabase" in configured:
+            return "supabase"
+        return "local"
 
 
 @lru_cache(maxsize=1)
