@@ -18,6 +18,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.api.v1.data import get_data_service
 from core.market_rules import DEFAULT_MARKET_RULES
+from core.risk import aligned_benchmark_returns, compute_stock_comparisons
+from core.settings import UserSettings
 from core.universe import (
     DailyBar,
     FilterSpec,
@@ -30,6 +32,7 @@ from core.universe import (
     universe_filters,
 )
 from core.validation import MarketDate, TickerSymbol, format_validation_error
+from data.benchmarks import BENCHMARK_BY_CODE
 from data.calendar import last_trading_day, trading_days_between
 from data.models import PriceBar
 from data.presets import INDEX_PRESETS, PRESET_BY_CODE
@@ -138,6 +141,62 @@ class PresetResponse(BaseModel):
     count: int
 
 
+class UniverseCompareRequest(BaseModel):
+    """Inputs for comparing selected stocks against a benchmark."""
+
+    symbols: list[TickerSymbol] = Field(
+        ..., min_length=1, max_length=50, description="Explicit ticker codes."
+    )
+    start: MarketDate
+    end: MarketDate
+    benchmark: str = Field(
+        default="VNINDEX",
+        description="Benchmark index code (VNINDEX, VN30, HNXINDEX, UPCOMINDEX).",
+    )
+    settings: UserSettings | None = Field(
+        default=None,
+        description="User settings (risk-free rate). Defaults apply when omitted.",
+    )
+
+
+class StockPerformanceBlock(BaseModel):
+    """Growth-of-100 and risk summary for one stock."""
+
+    symbol: str
+    dates: list[str]
+    growth: list[float]
+    total_return: float
+    annualized_return: float
+    excess_return: float
+    volatility: float
+    max_drawdown: float
+    beta: float | None
+    sharpe: float | None
+
+
+class BenchmarkPerformanceBlock(BaseModel):
+    """Growth-of-100 and headline return statistics for a benchmark or basket."""
+
+    code: str
+    dates: list[str]
+    growth: list[float]
+    total_return: float
+    annualized_return: float
+    max_drawdown: float
+
+
+class UniverseCompareResponse(BaseModel):
+    """Selected stocks compared against a benchmark and equal-weight basket."""
+
+    start: date
+    end: date
+    benchmark: BenchmarkPerformanceBlock
+    equal_weight: BenchmarkPerformanceBlock
+    stocks: list[StockPerformanceBlock]
+    dropped: list[DroppedTickerResponse]
+    warnings: list[str] = Field(default_factory=list)
+
+
 @router.get("/universe/options", response_model=UniverseOptionsResponse)
 def read_universe_options(response: Response) -> UniverseOptionsResponse:
     """Publish the filter catalogue (from the registry) and the available presets."""
@@ -217,6 +276,114 @@ def build_universe_endpoint(
         series, filters, request.start, request.end, adv_sessions=request.adv_sessions
     )
     return _to_response(result)
+
+
+@router.post("/universe/compare", response_model=UniverseCompareResponse)
+def compare_universe_endpoint(
+    request: UniverseCompareRequest,
+    service: Annotated[DataService, Depends(get_data_service)],
+) -> UniverseCompareResponse:
+    """Compare selected stocks against a benchmark over a date window."""
+    if request.start > request.end:
+        raise HTTPException(status_code=422, detail="start must not be after end")
+
+    codes = _dedupe_codes(request.symbols)
+    if not codes:
+        raise HTTPException(status_code=422, detail="provide at least one symbol")
+
+    benchmark = request.benchmark.strip().upper()
+    if benchmark not in BENCHMARK_BY_CODE:
+        raise HTTPException(status_code=422, detail=f"unknown benchmark {benchmark!r}")
+
+    series, _ = _load_symbol_series_batch(service, codes, request.start, request.end)
+    universe = build_universe(series, [], request.start, request.end)
+    if not universe.symbols:
+        raise HTTPException(
+            status_code=422,
+            detail="no price data available for the requested symbols",
+        )
+
+    index_series = service.get_index_prices(
+        benchmark, start=request.start, end=request.end
+    )
+    if not index_series.rows:
+        raise HTTPException(
+            status_code=422,
+            detail=f"no price data available for benchmark {benchmark!r}",
+        )
+
+    benchmark_returns = aligned_benchmark_returns(
+        universe.returns_dates,
+        [row.date for row in index_series.rows],
+        [row.adj_close for row in index_series.rows],
+    )
+    settings = request.settings or UserSettings()
+    try:
+        report = compute_stock_comparisons(
+            symbols=universe.symbols,
+            dates=universe.returns_dates,
+            returns=universe.returns_matrix,
+            benchmark_returns=benchmark_returns,
+            risk_free_rate=settings.risk_free_rate,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    warnings = [f"{item.code} dropped: {item.reason}" for item in universe.dropped]
+    warnings.extend(_stale_warnings(universe))
+
+    return UniverseCompareResponse(
+        start=universe.start,
+        end=universe.end,
+        benchmark=BenchmarkPerformanceBlock(
+            code=benchmark,
+            dates=list(report.benchmark_performance.dates),
+            growth=list(report.benchmark_performance.growth),
+            total_return=report.benchmark_performance.total_return,
+            annualized_return=report.benchmark_performance.annualized_return,
+            max_drawdown=report.benchmark_performance.max_drawdown,
+        ),
+        equal_weight=BenchmarkPerformanceBlock(
+            code="EQUAL_WEIGHT",
+            dates=list(report.equal_weight_performance.dates),
+            growth=list(report.equal_weight_performance.growth),
+            total_return=report.equal_weight_performance.total_return,
+            annualized_return=report.equal_weight_performance.annualized_return,
+            max_drawdown=report.equal_weight_performance.max_drawdown,
+        ),
+        stocks=[
+            StockPerformanceBlock(
+                symbol=item.symbol,
+                dates=list(item.performance.dates),
+                growth=list(item.performance.growth),
+                total_return=item.performance.total_return,
+                annualized_return=item.performance.annualized_return,
+                excess_return=item.excess_return,
+                volatility=item.volatility,
+                max_drawdown=item.performance.max_drawdown,
+                beta=item.beta,
+                sharpe=item.sharpe,
+            )
+            for item in report.stocks
+        ],
+        dropped=[
+            DroppedTickerResponse(code=item.code, reason=item.reason, filter=item.filter_id)
+            for item in universe.dropped
+        ],
+        warnings=warnings,
+    )
+
+
+def _dedupe_codes(symbols: Sequence[str]) -> list[str]:
+    """Return trimmed, upper-cased ticker codes without duplicates."""
+    codes: list[str] = []
+    seen: set[str] = set()
+    for raw in symbols:
+        code = raw.strip().upper()
+        if code and code not in seen:
+            seen.add(code)
+            codes.append(code)
+    return codes
 
 
 def _resolve_symbols(request: UniverseBuildRequest, service: DataService) -> list[str]:

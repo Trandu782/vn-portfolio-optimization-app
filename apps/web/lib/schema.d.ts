@@ -578,6 +578,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/universe/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Universe Endpoint
+         * @description Compare selected stocks against a benchmark over a date window.
+         */
+        post: operations["compare_universe_endpoint_api_v1_universe_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/universe/options": {
         parameters: {
             query?: never;
@@ -1254,6 +1274,24 @@ export interface components {
             exchange: string;
             /** Name */
             name: string;
+        };
+        /**
+         * BenchmarkPerformanceBlock
+         * @description Growth-of-100 and headline return statistics for a benchmark or basket.
+         */
+        BenchmarkPerformanceBlock: {
+            /** Annualized Return */
+            annualized_return: number;
+            /** Code */
+            code: string;
+            /** Dates */
+            dates: string[];
+            /** Growth */
+            growth: number[];
+            /** Max Drawdown */
+            max_drawdown: number;
+            /** Total Return */
+            total_return: number;
         };
         /**
          * BootstrapBandSeriesResponse
@@ -3059,6 +3097,32 @@ export interface components {
             sharpe: number;
         };
         /**
+         * StockPerformanceBlock
+         * @description Growth-of-100 and risk summary for one stock.
+         */
+        StockPerformanceBlock: {
+            /** Annualized Return */
+            annualized_return: number;
+            /** Beta */
+            beta: number | null;
+            /** Dates */
+            dates: string[];
+            /** Excess Return */
+            excess_return: number;
+            /** Growth */
+            growth: number[];
+            /** Max Drawdown */
+            max_drawdown: number;
+            /** Sharpe */
+            sharpe: number | null;
+            /** Symbol */
+            symbol: string;
+            /** Total Return */
+            total_return: number;
+            /** Volatility */
+            volatility: number;
+        };
+        /**
          * SymbolInfo
          * @description A tradable symbol and the provider that reported it.
          */
@@ -3193,6 +3257,59 @@ export interface components {
             start: string;
             /** Symbols */
             symbols: string[];
+        };
+        /**
+         * UniverseCompareRequest
+         * @description Inputs for comparing selected stocks against a benchmark.
+         */
+        UniverseCompareRequest: {
+            /**
+             * Benchmark
+             * @description Benchmark index code (VNINDEX, VN30, HNXINDEX, UPCOMINDEX).
+             * @default VNINDEX
+             */
+            benchmark: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** @description User settings (risk-free rate). Defaults apply when omitted. */
+            settings?: components["schemas"]["UserSettings"] | null;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Symbols
+             * @description Explicit ticker codes.
+             */
+            symbols: string[];
+        };
+        /**
+         * UniverseCompareResponse
+         * @description Selected stocks compared against a benchmark and equal-weight basket.
+         */
+        UniverseCompareResponse: {
+            benchmark: components["schemas"]["BenchmarkPerformanceBlock"];
+            /** Dropped */
+            dropped: components["schemas"]["DroppedTickerResponse"][];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            equal_weight: components["schemas"]["BenchmarkPerformanceBlock"];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Stocks */
+            stocks: components["schemas"]["StockPerformanceBlock"][];
+            /** Warnings */
+            warnings?: string[];
         };
         /**
          * UniverseFilterRequest
@@ -4269,6 +4386,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UniverseBuildResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_universe_endpoint_api_v1_universe_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UniverseCompareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UniverseCompareResponse"];
                 };
             };
             /** @description Validation Error */

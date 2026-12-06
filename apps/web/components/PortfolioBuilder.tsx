@@ -23,7 +23,9 @@ import { DownloadIcon, UploadIcon } from "@/components/ui/Icons";
 import { fetchSymbols, type HoldingValuation, type SymbolInfo } from "@/lib/api";
 import { useAppStore } from "@/lib/app-store-context";
 import { usePortfolio } from "@/lib/portfolio-context";
-import { holdingsToCsv, parseHoldingsCsv } from "@/lib/portfolio-csv";
+import { holdingsToCsv } from "@/lib/portfolio-csv";
+import { downloadTradeTemplateXlsx, parsePortfolioXlsx } from "@/lib/portfolio-xlsx";
+import { MOCK_TRADE_ROWS, importTabularCsv, tradeLogToCsv } from "@/lib/trade-log";
 import { portfolioFromJson, portfolioToJson } from "@/lib/portfolio";
 
 const MAX_UPLOAD_BYTES = 1_048_576;
@@ -72,6 +74,7 @@ export function PortfolioBuilder() {
   const [symbolsError, setSymbolsError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [templateLoading, setTemplateLoading] = useState(false);
   const [saveName, setSaveName] = useState("");
   const csvInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
@@ -135,7 +138,7 @@ export function PortfolioBuilder() {
     handleAddSymbol(search);
   }
 
-  async function handleCsvFile(event: ChangeEvent<HTMLInputElement>) {
+  async function handleSpreadsheetFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) {
@@ -144,20 +147,55 @@ export function PortfolioBuilder() {
     setImportError(null);
     setNotice(null);
     if (file.size > MAX_UPLOAD_BYTES) {
-      setImportError("CSV import: file is too large (maximum size is 1 MB).");
+      setImportError("Spreadsheet import: file is too large (maximum size is 1 MB).");
       return;
     }
     try {
-      const parsed = parseHoldingsCsv(await file.text());
+      const parsed = file.name.toLowerCase().endsWith(".xlsx")
+        ? await parsePortfolioXlsx(await file.arrayBuffer())
+        : importTabularCsv(await file.text());
       if (parsed.errors.length > 0) {
-        setImportError(`CSV import: ${parsed.errors.join("; ")}`);
+        setImportError(`Spreadsheet import: ${parsed.errors.join("; ")}`);
         return;
       }
       replacePortfolio({ holdings: parsed.holdings, cash });
-      setNotice(`Imported ${parsed.holdings.length} holdings from CSV`);
+      if (parsed.format === "trade_log") {
+        const closedSuffix =
+          parsed.closedSymbols.length > 0
+            ? ` (closed & omitted: ${parsed.closedSymbols.join(", ")})`
+            : "";
+        setNotice(
+          `Imported ${parsed.holdings.length} open holdings from ${parsed.tradeCount} trades${closedSuffix}`,
+        );
+      } else {
+        setNotice(`Imported ${parsed.holdings.length} holdings from spreadsheet`);
+      }
     } catch (err: unknown) {
-      setImportError(err instanceof Error ? err.message : "CSV import failed");
+      setImportError(err instanceof Error ? err.message : "Spreadsheet import failed");
     }
+  }
+
+  async function handleTemplateXlsx() {
+    setImportError(null);
+    setTemplateLoading(true);
+    try {
+      await downloadTradeTemplateXlsx();
+    } catch (err: unknown) {
+      setImportError(
+        err instanceof Error ? err.message : "Failed to generate XLSX template",
+      );
+    } finally {
+      setTemplateLoading(false);
+    }
+  }
+
+  function handleTemplateCsv() {
+    setImportError(null);
+    downloadTextFile(
+      "trading-history-template.csv",
+      `\uFEFF${tradeLogToCsv(MOCK_TRADE_ROWS)}`,
+      "text/csv;charset=utf-8",
+    );
   }
 
   async function handleJsonFile(event: ChangeEvent<HTMLInputElement>) {
@@ -252,8 +290,8 @@ export function PortfolioBuilder() {
         <input
           ref={csvInputRef}
           type="file"
-          accept=".csv,text/csv"
-          onChange={(event) => void handleCsvFile(event)}
+          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={(event) => void handleSpreadsheetFile(event)}
           className="hidden"
         />
         <input
@@ -272,11 +310,19 @@ export function PortfolioBuilder() {
         />
         <Button size="sm" onClick={() => csvInputRef.current?.click()}>
           <UploadIcon size={14} />
-          Import CSV
+          Import CSV / XLSX
         </Button>
         <Button size="sm" onClick={handleCsvExport} disabled={holdings.length === 0}>
           <DownloadIcon size={14} />
           Export CSV
+        </Button>
+        <Button size="sm" onClick={() => void handleTemplateXlsx()} disabled={templateLoading}>
+          <DownloadIcon size={14} />
+          {templateLoading ? "Building XLSX..." : "Template XLSX"}
+        </Button>
+        <Button size="sm" onClick={handleTemplateCsv}>
+          <DownloadIcon size={14} />
+          Template CSV
         </Button>
         <Button size="sm" onClick={() => jsonInputRef.current?.click()}>
           <UploadIcon size={14} />
@@ -299,7 +345,7 @@ export function PortfolioBuilder() {
           Clear
         </Button>
         <span className="font-mono text-xs text-fg-muted">
-          CSV: symbol, shares, avg_cost, buy_date
+          Trade log: date, symbol, side, shares, price, fee · Holdings: symbol, shares, avg_cost, buy_date
         </span>
       </div>
 

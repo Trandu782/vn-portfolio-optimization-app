@@ -1115,6 +1115,51 @@
         "title": "BenchmarkOption",
         "type": "object"
       },
+      "BenchmarkPerformanceBlock": {
+        "description": "Growth-of-100 and headline return statistics for a benchmark or basket.",
+        "properties": {
+          "annualized_return": {
+            "title": "Annualized Return",
+            "type": "number"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "growth": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Growth",
+            "type": "array"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "dates",
+          "growth",
+          "total_return",
+          "annualized_return",
+          "max_drawdown"
+        ],
+        "title": "BenchmarkPerformanceBlock",
+        "type": "object"
+      },
       "BootstrapBandSeriesResponse": {
         "description": "Percentile growth-of-100 bands for the selected portfolio vs equal-weight median.",
         "properties": {
@@ -5268,6 +5313,85 @@
         "title": "SharpeResponse",
         "type": "object"
       },
+      "StockPerformanceBlock": {
+        "description": "Growth-of-100 and risk summary for one stock.",
+        "properties": {
+          "annualized_return": {
+            "title": "Annualized Return",
+            "type": "number"
+          },
+          "beta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta"
+          },
+          "dates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "excess_return": {
+            "title": "Excess Return",
+            "type": "number"
+          },
+          "growth": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Growth",
+            "type": "array"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpe"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          },
+          "volatility": {
+            "title": "Volatility",
+            "type": "number"
+          }
+        },
+        "required": [
+          "symbol",
+          "dates",
+          "growth",
+          "total_return",
+          "annualized_return",
+          "excess_return",
+          "volatility",
+          "max_drawdown",
+          "beta",
+          "sharpe"
+        ],
+        "title": "StockPerformanceBlock",
+        "type": "object"
+      },
       "SymbolInfo": {
         "description": "A tradable symbol and the provider that reported it.",
         "properties": {
@@ -5627,6 +5751,107 @@
           "returns_matrix"
         ],
         "title": "UniverseBuildResponse",
+        "type": "object"
+      },
+      "UniverseCompareRequest": {
+        "description": "Inputs for comparing selected stocks against a benchmark.",
+        "properties": {
+          "benchmark": {
+            "default": "VNINDEX",
+            "description": "Benchmark index code (VNINDEX, VN30, HNXINDEX, UPCOMINDEX).",
+            "title": "Benchmark",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User settings (risk-free rate). Defaults apply when omitted."
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "symbols": {
+            "description": "Explicit ticker codes.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "symbols",
+          "start",
+          "end"
+        ],
+        "title": "UniverseCompareRequest",
+        "type": "object"
+      },
+      "UniverseCompareResponse": {
+        "description": "Selected stocks compared against a benchmark and equal-weight basket.",
+        "properties": {
+          "benchmark": {
+            "$ref": "#/components/schemas/BenchmarkPerformanceBlock"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/DroppedTickerResponse"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "equal_weight": {
+            "$ref": "#/components/schemas/BenchmarkPerformanceBlock"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "stocks": {
+            "items": {
+              "$ref": "#/components/schemas/StockPerformanceBlock"
+            },
+            "title": "Stocks",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "benchmark",
+          "equal_weight",
+          "stocks",
+          "dropped"
+        ],
+        "title": "UniverseCompareResponse",
         "type": "object"
       },
       "UniverseFilterRequest": {
@@ -7521,6 +7746,48 @@
           }
         },
         "summary": "Build Universe Endpoint",
+        "tags": [
+          "universe"
+        ]
+      }
+    },
+    "/api/v1/universe/compare": {
+      "post": {
+        "description": "Compare selected stocks against a benchmark over a date window.",
+        "operationId": "compare_universe_endpoint_api_v1_universe_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UniverseCompareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UniverseCompareResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare Universe Endpoint",
         "tags": [
           "universe"
         ]

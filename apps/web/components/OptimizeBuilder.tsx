@@ -59,6 +59,7 @@ import { useUniverse } from "@/lib/universe-context";
 
 import { FrontierChart } from "./FrontierChart";
 import { OptimizeCapital, resolveCapital, type CapitalMode } from "./OptimizeCapital";
+import { StockBenchmarkPanel } from "./StockBenchmarkPanel";
 import { TickerDetailDrawer } from "./TickerDetailDrawer";
 import { TimeframePicker } from "./TimeframePicker";
 import { UniverseFilterPanel, type V2UniverseView } from "./UniverseFilterPanel";
@@ -500,6 +501,19 @@ export function OptimizeBuilder() {
             </div>
           )}
         </form>
+
+        <StockBenchmarkPanel
+          selected={selected}
+          benchmark={benchmark}
+          benchmarks={riskOptions?.benchmarks ?? []}
+          timeframe={timeframe}
+          latestDate={latestDate}
+          windowError={windowError}
+          onBenchmarkChange={setBenchmark}
+          onTimeframeChange={(next) => setTimeframe("optimize", next)}
+          onRemoveSymbol={removeSymbol}
+          onOpenDetail={setDetailSymbol}
+        />
 
         {keptCount !== 0 && (
           <p className="mt-4 font-mono text-xs tabular-nums text-fg-secondary">

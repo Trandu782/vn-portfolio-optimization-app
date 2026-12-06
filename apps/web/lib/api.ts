@@ -154,6 +154,9 @@ export interface UniverseBuildRequest {
   adv_sessions?: number;
 }
 export type UniverseBuildResponse = Schemas["UniverseBuildResponse"];
+export type UniverseCompareResponse = Schemas["UniverseCompareResponse"];
+export type StockPerformanceBlock = Schemas["StockPerformanceBlock"];
+export type BenchmarkPerformanceBlock = Schemas["BenchmarkPerformanceBlock"];
 export type PresetResponse = Schemas["PresetResponse"];
 export type BackfillSymbolResult = Schemas["BackfillSymbolResult"];
 export type BackfillResponse = Schemas["BackfillResponse"];
@@ -177,6 +180,17 @@ export function buildUniverse(body: UniverseBuildRequest): Promise<UniverseBuild
   return request<UniverseBuildResponse>("/api/v1/universe/build", {
     method: "POST",
     body: JSON.stringify(body),
+  });
+}
+
+export function compareUniverseStocks(
+  body: { symbols: string[]; start: string; end: string; benchmark: string },
+  signal?: AbortSignal,
+): Promise<UniverseCompareResponse> {
+  return request<UniverseCompareResponse>("/api/v1/universe/compare", {
+    method: "POST",
+    signal,
+    body: JSON.stringify(withActiveSettings(body)),
   });
 }
 
