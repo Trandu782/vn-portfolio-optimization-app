@@ -9,6 +9,11 @@ from __future__ import annotations
 
 from core.risk import metrics as _metrics  # noqa: F401  # registers the built-in metrics
 from core.risk._math import aligned_benchmark_returns
+from core.risk.compare_stocks import (
+    StockComparisonItem,
+    StockComparisonReport,
+    compute_stock_comparisons,
+)
 from core.risk.engine import compute_benchmark_risk, compute_risk
 from core.risk.interfaces import (
     DEFAULT_CONFIDENCE,
@@ -33,12 +38,15 @@ __all__ = [
     "RiskContext",
     "RiskMetric",
     "RiskReport",
+    "StockComparisonItem",
+    "StockComparisonReport",
     "Vector",
     "aligned_benchmark_returns",
     "build_risk_metric",
     "compute_benchmark_risk",
     "compute_performance",
     "compute_risk",
+    "compute_stock_comparisons",
     "risk_metrics",
     "sharpe_ratio",
 ]
