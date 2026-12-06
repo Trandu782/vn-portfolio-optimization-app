@@ -6,6 +6,17 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### v3.0.2
+
+- **Portfolio Trading-History Templates & Auto-Detected CSV/XLSX Import**:
+  - Added pure trade-log parser, header auto-detector, and chronological moving-average holdings aggregator in `apps/web/lib/trade-log.ts` (sorting same-day `BUY` before `SELL`, folding `BUY` fees into cost basis, omitting closed 0-share symbols, and rejecting oversells or invalid inputs).
+  - Added lazy-loaded `exceljs` `.xlsx` template builder (with `"Trades"` dropdown validation + `"Instructions"` sheet) and `.xlsx` workbook parser in `apps/web/lib/portfolio-xlsx.ts`.
+  - Updated `apps/web/components/PortfolioBuilder.tsx` with `Template XLSX`, `Template CSV`, and unified `Import CSV / XLSX` supporting both trade-log and holdings spreadsheets.
+- **Optimize Step 1 Collapsible Stock-vs-Benchmark Tracker**:
+  - Added pure comparison helper `core.risk.compare_stocks.compute_stock_comparisons` in `packages/core/core/risk/compare_stocks.py` computing per-stock growth, excess return, volatility, Sharpe, beta, and an equal-weight basket.
+  - Added `POST /api/v1/universe/compare` in `apps/api/app/api/v1/universe.py` (rate-limited in `apps/api/app/security.py`), regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`, and added `compareUniverseStocks` in `apps/web/lib/api.ts`.
+  - Added pure helpers (`apps/web/lib/stock-compare.ts`) and collapsible `StockBenchmarkPanel.tsx` inside Step 1 of `OptimizeBuilder.tsx` (collapsed by default, debounced 300 ms with `AbortController`, Top-8 default line cap, sortable metrics table with `Details` and `Remove` actions, and bidirectional benchmark/timeframe sync).
+
 - **Flexible Portfolio Stress-Test Resampling (Block Bootstrap)**:
   - Added per-symbol finite history validation (`MIN_BOOTSTRAP_OBSERVATIONS = 30`) and partial-history warnings in `core.backtest.block_bootstrap.run_block_bootstrap`.
   - Added `portfolio_label` and negative/empty `target_weights` validation to `POST /api/v1/backtest` (`BacktestRequest` / `BootstrapResponse`), and regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`.
