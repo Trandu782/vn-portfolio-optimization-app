@@ -35,26 +35,81 @@ _QUARTER_END: dict[int, tuple[int, int]] = {
 
 #: Mapping from (ratio_key -> (tcbs_field_name, multiply_by_100)) for non-banks.
 _NON_BANK_MAP: dict[str, tuple[str, bool]] = {
+    # Valuation
+    "pe": ("priceToEarning", False),
+    "pb": ("priceToBook", False),
+    "evToEbitda": ("valueBeforeEbitda", False),
+    "dividendYield": ("dividend", True),
+    "eps": ("earningPerShare", False),
+    "bvps": ("bookValuePerShare", False),
+    # Profitability
     "grossProfitMargin": ("grossProfitMargin", True),
+    "operatingProfitMargin": ("operatingProfitMargin", True),
     "netProfitMargin": ("postTaxMargin", True),
     "roe": ("roe", True),
     "roa": ("roa", True),
+    "postTaxOnPreTax": ("postTaxOnPreTax", False),
+    "preTaxOnEbit": ("preTaxOnEbit", False),
+    # Growth
+    "epsGrowth": ("epsChange", True),
+    "bvpsGrowth": ("bookValuePerShareChange", True),
+    "ebitdaPerShareGrowth": ("ebitdaOnStockChange", True),
+    # Solvency
     "debtEquity": ("debtOnEquity", False),
     "debtAsset": ("debtOnAsset", False),
+    "debtToEbitda": ("debtOnEbitda", False),
+    "payableToEquity": ("payableOnEquity", False),
+    "shortOnLongDebt": ("shortOnLongDebt", False),
+    "interestCoverage": ("ebitOnInterest", False),
+    "equityToAsset": ("equityOnTotalAsset", True),
+    "assetToEquity": ("assetOnEquity", False),
+    # Liquidity
     "currentRatio": ("currentPayment", False),
     "quickRatio": ("quickPayment", False),
-    "pe": ("priceToEarning", False),
-    "pb": ("priceToBook", False),
-    "dividendYield": ("dividend", True),
+    "cashToEquity": ("cashOnEquity", True),
+    "cashToMarketCap": ("cashOnCapitalize", True),
+    # Efficiency
+    "assetTurnover": ("revenueOnAsset", False),
+    "revenueToWorkingCapital": ("revenueOnWorkCapital", False),
+    "daysReceivable": ("daysReceivable", False),
+    "daysInventory": ("daysInventory", False),
+    "daysPayable": ("daysPayable", False),
+    "cashConversionCycle": ("cashCirculation", False),
+    "capexToFixedAsset": ("capexOnFixedAsset", True),
 }
 
 #: Mapping from (ratio_key -> (tcbs_field_name, multiply_by_100)) for banks.
 _BANK_MAP: dict[str, tuple[str, bool]] = {
-    "roe": ("roe", True),
-    "roa": ("roa", True),
-    "npl": ("nonPerformingLoans", True),
+    # Valuation
     "pe": ("priceToEarning", False),
     "pb": ("priceToBook", False),
+    "dividendYield": ("dividend", True),
+    "eps": ("earningPerShare", False),
+    "bvps": ("bookValuePerShare", False),
+    # Profitability
+    "roe": ("roe", True),
+    "roa": ("roa", True),
+    "nim": ("netInterestMargin", True),
+    "netProfitToToi": ("postTaxOnToi", True),
+    "preProvisionToToi": ("preProvisionOnToi", True),
+    "nonInterestToToi": ("nonInterestOnToi", True),
+    # Growth
+    "loanGrowth": ("loanGrowth", True),
+    "epsGrowth": ("epsChange", True),
+    "bvpsGrowth": ("bookValuePerShareChange", True),
+    # Efficiency
+    "cir": ("costToIncome", True),
+    # Liquidity / funding
+    "ldr": ("loanOnDeposit", True),
+    "lar": ("loanOnAsset", True),
+    "loanToEarningAsset": ("loanOnEarnAsset", True),
+    "depositToEarningAsset": ("depositOnEarnAsset", True),
+    "liquidityToLiability": ("liquidityOnLiability", True),
+    # Asset quality
+    "npl": ("nonPerformingLoans", True),
+    "provisionCoverage": ("provisionOnNonPerformingLoans", True),
+    "badDebtToAsset": ("badDebtOnAsset", True),
+    "writeoffRate": ("writeoffDebt", True),
 }
 
 
@@ -202,8 +257,9 @@ def merge_ratio_records(
     """Merge TCBS records into existing SSI records.
 
     Returns ``(to_upsert, all_merged_records)``:
-    - Existing ``ttm`` rows are untouched (excluded from ``to_upsert``, included
-      in ``all_merged_records`` if needed).
+    - Existing ``ttm`` rows keep every non-null SSI value and fill any
+      ``None``/missing keys from the matching TCBS ``quarter`` row for the same
+      ``(symbol, period)``.
     - Overlapping ``annual`` rows keep every non-null SSI value and fill any
       ``None``/missing keys (plus missing years/tickers) from TCBS.
     - ``quarter`` rows prefer TCBS values (replacing all-null SSI Q4 rows and
@@ -213,6 +269,11 @@ def merge_ratio_records(
         (r.symbol.upper(), r.period, r.period_type): r for r in existing
     }
     to_upsert: dict[tuple[str, date, str], RatioRecord] = {}
+    tcbs_quarter_by_key: dict[tuple[str, date], RatioRecord] = {
+        (r.symbol.upper(), r.period): r
+        for r in tcbs_records
+        if r.period_type == "quarter"
+    }
 
     for tcbs in tcbs_records:
         key = (tcbs.symbol.upper(), tcbs.period, tcbs.period_type)
@@ -234,10 +295,11 @@ def merge_ratio_records(
                 source = tcbs.source
             else:
                 source = cur.source
-            if changed:
+            trimmed = trim_ratios(merged_ratios, sector)
+            if changed or cur.ratios != trimmed:
                 updated = cur.model_copy(
                     update={
-                        "ratios": trim_ratios(merged_ratios, sector),
+                        "ratios": trimmed,
                         "source": source,
                         "data_as_of": max(cur.data_as_of, tcbs.data_as_of),
                     }
@@ -260,6 +322,39 @@ def merge_ratio_records(
                 by_key[key] = updated
                 to_upsert[key] = updated
 
+    for cur in existing:
+        if cur.period_type != "ttm":
+            continue
+        sym = cur.symbol.upper()
+        tcbs_q = tcbs_quarter_by_key.get((sym, cur.period))
+        if tcbs_q is None:
+            continue
+        sector = sector_by_ticker.get(sym)
+        merged_ratios = dict(cur.ratios)
+        changed = False
+        for k, v in tcbs_q.ratios.items():
+            if merged_ratios.get(k) is None and v is not None:
+                merged_ratios[k] = v
+                changed = True
+        trimmed = trim_ratios(merged_ratios, sector)
+        if changed or cur.ratios != trimmed:
+            source = (
+                tcbs_q.source
+                if not _has_any_value(cur.ratios) and _has_any_value(merged_ratios)
+                else cur.source
+            )
+            key = (sym, cur.period, "ttm")
+            updated = cur.model_copy(
+                update={
+                    "ratios": trimmed,
+                    "ratio_group": ratio_group_for(sector),
+                    "source": source,
+                    "data_as_of": max(cur.data_as_of, tcbs_q.data_as_of),
+                }
+            )
+            by_key[key] = updated
+            to_upsert[key] = updated
+
     return list(to_upsert.values()), list(by_key.values())
 
 
@@ -279,10 +374,10 @@ def import_tcbs_cache(
 ) -> dict[str, int]:
     """Import TCBS cache into ``v2_financial_ratios`` and ``v2_sector_statistics``.
 
-    Reads only ``v2_sector_map`` and existing ``annual``/``quarter`` ratio rows
-    (skipping ``ttm`` rows to minimize DB egress), merges locally, computes
-    ``v2_sector_statistics`` for ``annual`` and ``quarter`` locally, and upserts
-    changed rows in batches.
+    Reads ``v2_sector_map`` and existing ``ttm``/``annual``/``quarter`` ratio
+    rows, merges TCBS ratios locally (including enriching ``ttm`` rows from the
+    matching TCBS ``quarter`` row), recomputes ``v2_sector_statistics`` for
+    all period types locally, and upserts changed rows in batches.
     """
     as_of = data_as_of or date.today()
     with session_scope(session_factory) as session:
@@ -292,6 +387,7 @@ def import_tcbs_cache(
             for row in store.list_sectors()
             if row.icb_level2_name
         }
+        existing_ttm = store.list_ratios(period_type="ttm")
         existing_annual = store.list_ratios(period_type="annual")
         existing_quarter = store.list_ratios(period_type="quarter")
 
@@ -299,7 +395,7 @@ def import_tcbs_cache(
         cache_dir, sector_by_ticker=sector_by_ticker, data_as_of=as_of
     )
     to_upsert, all_merged = merge_ratio_records(
-        [*existing_annual, *existing_quarter],
+        [*existing_ttm, *existing_annual, *existing_quarter],
         tcbs_records,
         sector_by_ticker=sector_by_ticker,
     )

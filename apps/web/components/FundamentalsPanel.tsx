@@ -109,6 +109,7 @@ export function FundamentalsPanel({
             stats={stats}
             tickerValue={selected.value ?? null}
             isPercentage={selected.is_percentage}
+            unit={selected.unit}
             verdict={verdict}
             n={selected.peers?.n ?? 0}
           />

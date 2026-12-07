@@ -30,7 +30,7 @@ from data.v2.precompute_schemas import (
     RatioRecord,
     TickerRecord,
 )
-from data.v2.ratios import GENERAL_RATIOS
+from data.v2.ratios import BANK_RATIOS, GENERAL_RATIOS
 from data.v2.schemas import SectorMap
 from data.v2.store import V2Store
 
@@ -306,13 +306,14 @@ def test_service_compares_only_with_same_sector(factory: sessionmaker[Session]) 
     assert comparison.period == PERIOD
     assert comparison.period_type == "ttm"
     ratios = {item.ratio: item for item in comparison.ratios}
-    assert set(ratios) == {"roe", "roa", "npl", "pe", "pb"}
+    assert set(ratios) == set(BANK_RATIOS)
     roe = ratios["roe"]
     assert roe.value == pytest.approx(15.0)
     assert roe.label == "ROE"
     assert roe.category == "profitability"
     assert roe.category_label == "Profitability"
     assert roe.is_percentage is True
+    assert roe.unit == "percent"
     assert roe.direction == "higher"
     assert roe.peers.n == 2  # VCB + BID, never the Technology peer FPT
     assert roe.peers.median == pytest.approx(17.5)
@@ -324,6 +325,8 @@ def test_service_compares_only_with_same_sector(factory: sessionmaker[Session]) 
     # Valuation multiples are neutral and not a percentage.
     assert ratios["pe"].direction == "neutral"
     assert ratios["pe"].is_percentage is False
+    assert ratios["pe"].unit == "multiple"
+    assert ratios["eps"].unit == "vnd"
     assert ratios["npl"].category == "asset_quality"
 
 

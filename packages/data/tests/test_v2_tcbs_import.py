@@ -63,6 +63,12 @@ def test_parse_tcbs_rows_normalizes_nonbank_and_bank() -> None:
                 "roe": 0.167,
                 "roa": 0.016,
                 "nonPerformingLoans": 0.006,
+                "netInterestMargin": 0.026,
+                "costToIncome": 0.348,
+                "loanOnDeposit": 1.001,
+                "provisionOnNonPerformingLoans": 2.572,
+                "earningPerShare": 4214,
+                "bookValuePerShare": 26878,
                 "priceToEarning": 13.5,
                 "priceToBook": 2.1,
             }
@@ -75,8 +81,13 @@ def test_parse_tcbs_rows_normalizes_nonbank_and_bank() -> None:
     assert len(bank) == 1
     assert bank[0].period == date(2025, 12, 31)
     assert bank[0].period_type == "quarter"
-    assert set(bank[0].ratios) == {"roe", "roa", "npl", "pe", "pb"}
     assert bank[0].ratios["npl"] == pytest.approx(0.6)
+    assert bank[0].ratios["nim"] == pytest.approx(2.6)
+    assert bank[0].ratios["cir"] == pytest.approx(34.8)
+    assert bank[0].ratios["ldr"] == pytest.approx(100.1)
+    assert bank[0].ratios["provisionCoverage"] == pytest.approx(257.2)
+    assert bank[0].ratios["eps"] == pytest.approx(4214.0)
+    assert bank[0].ratios["bvps"] == pytest.approx(26878.0)
 
 
 def test_merge_preserves_ssi_annual_fills_missing_and_replaces_null_quarter() -> None:
@@ -140,6 +151,40 @@ def test_merge_preserves_ssi_annual_fills_missing_and_replaces_null_quarter() ->
     assert by_key[(date(2025, 12, 31), "quarter")].ratios["roe"] == pytest.approx(28.3)
     assert by_key[(date(2025, 12, 31), "quarter")].source == "tcbs"
     assert len(to_upsert) == 3
+
+
+def test_merge_enriches_ttm_from_matching_tcbs_quarter() -> None:
+    ssi_ttm = RatioRecord(
+        symbol="VCB",
+        period=date(2026, 9, 30),
+        period_type="ttm",
+        ratio_group="banks",
+        ratios={"roe": 18.1, "roa": 1.6, "npl": 0.7, "pe": 10.2, "pb": 1.6},
+        source="ssi_statistics",
+        data_as_of=date(2026, 11, 27),
+    )
+    tcbs_q3 = RatioRecord(
+        symbol="VCB",
+        period=date(2026, 9, 30),
+        period_type="quarter",
+        ratio_group="banks",
+        ratios={"roe": 17.5, "nim": 2.9, "cir": 31.6, "pe": 9.9, "eps": 4990.0},
+        source="tcbs",
+        data_as_of=AS_OF,
+    )
+    to_upsert, merged = merge_ratio_records(
+        [ssi_ttm], [tcbs_q3], sector_by_ticker={"VCB": "Banks"}
+    )
+    by_key = {(r.period, r.period_type): r for r in merged}
+    ttm = by_key[(date(2026, 9, 30), "ttm")]
+    # Existing SSI TTM values are preserved; missing ratios are filled from TCBS quarter.
+    assert ttm.ratios["roe"] == pytest.approx(18.1)
+    assert ttm.ratios["pe"] == pytest.approx(10.2)
+    assert ttm.ratios["nim"] == pytest.approx(2.9)
+    assert ttm.ratios["cir"] == pytest.approx(31.6)
+    assert ttm.ratios["eps"] == pytest.approx(4990.0)
+    assert ttm.source == "ssi_statistics"
+    assert len(to_upsert) == 2
 
 
 def test_import_tcbs_cache_roundtrip_and_sector_stats(tmp_path: Path) -> None:

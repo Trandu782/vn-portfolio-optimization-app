@@ -494,7 +494,22 @@ def test_non_financial_fixtures_keep_ttm_mapping_and_general_keys(
     ticker: str, fixture: str
 ) -> None:
     """Recorded FPT/HPG/VNM pages confirm the TTM/annual/quarter mapping and that
-    every GENERAL_RATIOS key is populated (npl is sent but 0.0 for non-financials)."""
+    every SSI-published general key is populated (npl is sent as 0.0)."""
+    ssi_general_keys = (
+        "grossProfitMargin",
+        "netProfitMargin",
+        "roe",
+        "roa",
+        "roic",
+        "debtEquity",
+        "debtAsset",
+        "currentRatio",
+        "quickRatio",
+        "pe",
+        "pb",
+        "dividendYield",
+        "eps",
+    )
     rows = load_fixture(fixture)["data"]
     records = parse_ssi_finance_rows(rows, ticker=ticker, provider="ssi_statistics")
     by_key = {(record.period, record.period_type): record for record in records}
@@ -503,6 +518,7 @@ def test_non_financial_fixtures_keep_ttm_mapping_and_general_keys(
     assert (date(2025, 12, 31), "quarter") in by_key
     latest = by_key[(date(2026, 9, 30), "ttm")]
     assert latest.ratios.get("npl") == pytest.approx(0.0)
-    for key in GENERAL_RATIOS:
+    for key in ssi_general_keys:
+        assert key in GENERAL_RATIOS
         assert latest.ratios.get(key) is not None, key
 

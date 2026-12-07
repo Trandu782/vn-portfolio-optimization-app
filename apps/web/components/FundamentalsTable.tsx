@@ -1,18 +1,22 @@
 "use client";
 
+import { useMemo, useState } from "react";
+
 import {
   tableBodyCellClass,
   tableHeaderCellClass,
   tableHeaderRowClass,
   tableRowHoverClass,
 } from "@/components/ui/Field";
-import type { FundamentalsComparison } from "@/lib/api";
+import type { FundamentalsComparison, FundamentalsRatio } from "@/lib/api";
 import {
   classifyRatio,
   formatPercentileRank,
   formatRatioValue,
+  groupByCategory,
   INSUFFICIENT_PEERS_LABEL,
   MIN_PEERS,
+  periodTypeShortLabel,
   ratioDisplayValue,
   reportingPeriodLabel,
   TONE_CHIP_CLASS,
@@ -25,7 +29,7 @@ import { InfoTip } from "./InfoTip";
 function directionHint(direction: string): string {
   if (direction === "higher") return "Higher is better";
   if (direction === "lower") return "Lower is better";
-  return "Valuation: neither direction is inherently better";
+  return "Neutral: neither direction is inherently better";
 }
 
 export function FundamentalsTable({
@@ -33,9 +37,21 @@ export function FundamentalsTable({
 }: {
   comparison: FundamentalsComparison;
 }) {
-  const ratios = comparison.ratios ?? [];
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const ratios = useMemo(() => comparison.ratios ?? [], [comparison.ratios]);
+  const categories = useMemo(() => groupByCategory(ratios), [ratios]);
+  const activeCategory =
+    selectedCategory === "all" ||
+    categories.some((group) => group.category === selectedCategory)
+      ? selectedCategory
+      : "all";
+  const visibleGroups =
+    activeCategory === "all"
+      ? categories
+      : categories.filter((group) => group.category === activeCategory);
+
   const periodLabel = reportingPeriodLabel(comparison.period, comparison.period_type);
-  const periodShort = `${comparison.period} · ${comparison.period_type.toUpperCase()}`;
+  const periodShort = `${comparison.period} · ${periodTypeShortLabel(comparison.period_type)}`;
   const anyThin = ratios.some((ratio) => (ratio.peers?.n ?? 0) < MIN_PEERS);
 
   if (ratios.length === 0) {
@@ -47,11 +63,55 @@ export function FundamentalsTable({
   );
 
   return (
-    <section className="space-y-3">
-      <h2 className="flex items-center text-base font-medium text-fg">
-        <span>Detail</span>
-        <InfoTip text="Compare each ratio with the sector median and the winsorized mean (the mean with the 5th/95th percentiles pulled in so one outlier cannot distort it). The percentile rank says how many peers this ticker beats." />
-      </h2>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center text-base font-medium text-fg">
+          <span>Detail</span>
+          <InfoTip text="Compare each ratio with the sector median and the winsorized mean (the mean with the 5th/95th percentiles pulled in so one outlier cannot distort it). The percentile rank says how many peers this ticker beats." />
+        </h2>
+
+        {categories.length > 1 && (
+          <div
+            role="tablist"
+            aria-label="Filter ratios by category"
+            className="flex flex-wrap items-center gap-1 rounded-lg border border-hairline bg-raised p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeCategory === "all"}
+              onClick={() => setSelectedCategory("all")}
+              className={`min-h-[36px] md:min-h-[32px] rounded-md px-3 text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                activeCategory === "all"
+                  ? "border border-hairline bg-surface text-fg"
+                  : "border border-transparent text-fg-secondary hover:text-fg"
+              }`}
+            >
+              All ({ratios.length})
+            </button>
+            {categories.map((group) => {
+              const selected = activeCategory === group.category;
+              return (
+                <button
+                  key={group.category}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setSelectedCategory(group.category)}
+                  className={`min-h-[36px] md:min-h-[32px] rounded-md px-3 text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    selected
+                      ? "border border-hairline bg-surface text-fg"
+                      : "border border-transparent text-fg-secondary hover:text-fg"
+                  }`}
+                >
+                  {group.categoryLabel}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       <p className="text-xs text-fg-muted">
         All values are for {periodLabel}. The median is the primary comparison; the
         winsorized mean is shown for reference.
@@ -67,76 +127,122 @@ export function FundamentalsTable({
         <table className="min-w-full text-sm">
           <thead>
             <tr className={tableHeaderRowClass}>
-              <th className={tableHeaderCellClass}>Ratio</th>
-              <th className={`${tableHeaderCellClass} text-right`}>
+              <th className={`${tableHeaderCellClass} sticky left-0 z-10 bg-raised`}>Ratio</th>
+              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>
                 Ticker value
                 {periodSub}
               </th>
-              <th className={`${tableHeaderCellClass} text-right`}>
+              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>
                 Sector median
                 {periodSub}
               </th>
-              <th className={`${tableHeaderCellClass} text-right`}>
+              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>
                 Winsorized mean
                 {periodSub}
               </th>
-              <th className={`${tableHeaderCellClass} text-right`}>
+              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>
                 Percentile rank
                 {periodSub}
               </th>
-              <th className={`${tableHeaderCellClass} text-right`}>N</th>
+              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>N</th>
             </tr>
           </thead>
           <tbody>
-            {ratios.map((ratio) => {
-              const peers = ratio.peers;
-              const n = peers?.n ?? 0;
-              const thin = n < MIN_PEERS;
-              const verdict = classifyRatio(ratio);
-              const tone = verdictTone(verdict);
-              return (
-                <tr key={ratio.ratio} className={tableRowHoverClass}>
-                  <td className={tableBodyCellClass}>
-                    <span className="font-medium text-fg">{ratio.label}</span>
-                    <InfoTip text={directionHint(ratio.direction)} />
-                  </td>
-                  <td
-                    className={`${tableBodyCellClass} text-right font-mono font-medium tabular-nums ${TONE_TEXT_CLASS[tone]}`}
-                  >
-                    {ratioDisplayValue(ratio)}
-                  </td>
-                  <td
-                    className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg-secondary`}
-                  >
-                    {formatRatioValue(peers?.median, ratio.is_percentage)}
-                  </td>
-                  <td
-                    className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg-secondary`}
-                  >
-                    {formatRatioValue(peers?.winsorized_mean, ratio.is_percentage)}
-                  </td>
-                  <td
-                    className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg-secondary`}
-                  >
-                    {formatPercentileRank(peers?.percentile_rank)}
-                  </td>
-                  <td className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg`}>
-                    <span>{n}</span>
-                    {thin && (
-                      <span
-                        title={INSUFFICIENT_PEERS_LABEL}
-                        className={`ml-2 rounded-md px-2 py-0.5 text-xs ${TONE_CHIP_CLASS.warn}`}
-                      >
-                        N &lt; 5
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+            {visibleGroups.map((group) => (
+              <FragmentGroup
+                key={group.category}
+                categoryLabel={group.categoryLabel}
+                count={group.ratios.length}
+                showHeader={activeCategory === "all"}
+                ratios={group.ratios}
+              />
+            ))}
           </tbody>
         </table>
       </div>
     </section>
+  );
+}
+
+function FragmentGroup({
+  categoryLabel,
+  count,
+  showHeader,
+  ratios,
+}: {
+  categoryLabel: string;
+  count: number;
+  showHeader: boolean;
+  ratios: FundamentalsRatio[];
+}) {
+  return (
+    <>
+      {showHeader && (
+        <tr className="border-y border-hairline bg-raised/60">
+          <th
+            colSpan={6}
+            scope="colgroup"
+            className="px-4 py-2 text-left text-xs font-medium text-fg-secondary"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span>{categoryLabel}</span>
+              <span className="font-mono tabular-nums text-fg-muted">{count}</span>
+            </div>
+          </th>
+        </tr>
+      )}
+      {ratios.map((ratio) => {
+        const peers = ratio.peers;
+        const n = peers?.n ?? 0;
+        const thin = n < MIN_PEERS;
+        const verdict = classifyRatio(ratio);
+        const tone = verdictTone(verdict);
+        const valueTone =
+          verdict === "neutral" && !ratio.not_meaningful && ratio.value !== null
+            ? "text-fg"
+            : TONE_TEXT_CLASS[tone];
+        return (
+          <tr key={ratio.ratio} className={tableRowHoverClass}>
+            <td className={`${tableBodyCellClass} sticky left-0 bg-surface whitespace-nowrap`}>
+              <span className="font-medium text-fg">{ratio.label}</span>
+              <InfoTip text={directionHint(ratio.direction)} />
+            </td>
+            <td
+              className={`${tableBodyCellClass} text-right font-mono font-medium tabular-nums whitespace-nowrap ${valueTone}`}
+            >
+              {ratioDisplayValue(ratio)}
+            </td>
+            <td
+              className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+            >
+              {formatRatioValue(peers?.median, ratio.is_percentage, 1, ratio.unit)}
+            </td>
+            <td
+              className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+            >
+              {formatRatioValue(peers?.winsorized_mean, ratio.is_percentage, 1, ratio.unit)}
+            </td>
+            <td
+              className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+            >
+              {formatPercentileRank(peers?.percentile_rank)}
+            </td>
+            <td
+              className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg`}
+            >
+              <span>{n}</span>
+              {thin && (
+                <span
+                  title={INSUFFICIENT_PEERS_LABEL}
+                  className={`ml-2 rounded-md px-2 py-0.5 text-xs ${TONE_CHIP_CLASS.warn}`}
+                >
+                  N &lt; 5
+                </span>
+              )}
+            </td>
+          </tr>
+        );
+      })}
+    </>
   );
 }

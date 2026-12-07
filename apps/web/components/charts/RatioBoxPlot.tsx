@@ -6,6 +6,7 @@ import {
   formatRatioValue,
   verdictTone,
   type BoxPlotStats,
+  type RatioUnit,
   type RatioVerdict,
   type VerdictTone,
 } from "@/lib/fundamentals";
@@ -26,7 +27,7 @@ const BOX_FILL = "rgba(59, 130, 246, 0.16)";
 const BOX_STROKE = "#3b82f6";
 const MEDIAN_STROKE = "#60a5fa";
 const WHISKER_STROKE = "#85858b";
-const MIN_TICK_GAP = 48;
+const MIN_TICK_GAP = 56;
 
 interface TickEntry {
   value: number;
@@ -83,6 +84,7 @@ export function RatioBoxPlot({
   stats,
   tickerValue,
   isPercentage,
+  unit,
   verdict,
   n,
 }: {
@@ -90,10 +92,11 @@ export function RatioBoxPlot({
   stats: BoxPlotStats;
   tickerValue: number | null;
   isPercentage: boolean;
+  unit?: RatioUnit;
   verdict: RatioVerdict;
   n: number;
 }) {
-  const fmt = (value: number) => formatRatioValue(value, isPercentage);
+  const fmt = (value: number) => formatRatioValue(value, isPercentage, 1, unit);
   const domainLow = Math.min(stats.min, tickerValue ?? stats.min);
   const domainHigh = Math.max(stats.max, tickerValue ?? stats.max);
   const span = domainHigh - domainLow;
@@ -145,7 +148,7 @@ export function RatioBoxPlot({
               x={tick.xPos}
               y={axisY + (tick.row === 1 ? 28 : 16)}
               textAnchor="middle"
-              fontSize={10}
+              fontSize={12}
               fontFamily="var(--font-mono)"
               fill={AXIS_TEXT}
             >
@@ -227,7 +230,7 @@ export function RatioBoxPlot({
               x={markerX}
               y={CENTER_Y - BOX_H / 2 - 10}
               textAnchor="middle"
-              fontSize={11}
+              fontSize={12}
               fontFamily="var(--font-mono)"
               fontWeight={500}
               fill={TONE_FILL[tone]}
@@ -241,7 +244,7 @@ export function RatioBoxPlot({
           x={PAD_X + innerW / 2}
           y={VIEW_H - 6}
           textAnchor="middle"
-          fontSize={10}
+          fontSize={12}
           fill={AXIS_TEXT}
         >
           Ratio value

@@ -22,34 +22,133 @@ from statistics import fmean
 from typing import Literal
 
 RatioGroup = Literal["general", "banks", "securities", "insurance"]
+RatioUnit = Literal["percent", "multiple", "days", "vnd"]
 
-#: Profitability, solvency, liquidity and valuation ratios for a general company.
+#: Profitability, growth, solvency, liquidity, efficiency and valuation ratios (general).
 GENERAL_RATIOS: tuple[str, ...] = (
+    # Valuation
+    "pe",
+    "pb",
+    "evToEbitda",
+    "dividendYield",
+    "eps",
+    "bvps",
+    # Profitability
     "grossProfitMargin",
+    "operatingProfitMargin",
     "netProfitMargin",
     "roe",
     "roa",
     "roic",
+    "postTaxOnPreTax",
+    "preTaxOnEbit",
+    # Growth
+    "epsGrowth",
+    "bvpsGrowth",
+    "ebitdaPerShareGrowth",
+    # Solvency
     "debtEquity",
     "debtAsset",
+    "debtToEbitda",
+    "payableToEquity",
+    "shortOnLongDebt",
+    "interestCoverage",
+    "equityToAsset",
+    "assetToEquity",
+    # Liquidity
     "currentRatio",
     "quickRatio",
+    "cashToEquity",
+    "cashToMarketCap",
+    # Efficiency
+    "assetTurnover",
+    "revenueToWorkingCapital",
+    "daysReceivable",
+    "daysInventory",
+    "daysPayable",
+    "cashConversionCycle",
+    "capexToFixedAsset",
+)
+
+#: Bank set: bank-specific profitability, growth, efficiency, funding/liquidity and asset quality.
+BANK_RATIOS: tuple[str, ...] = (
+    # Valuation
     "pe",
     "pb",
     "dividendYield",
+    "eps",
+    "bvps",
+    # Profitability
+    "roe",
+    "roa",
+    "nim",
+    "netProfitToToi",
+    "preProvisionToToi",
+    "nonInterestToToi",
+    # Growth
+    "loanGrowth",
+    "epsGrowth",
+    "bvpsGrowth",
+    # Efficiency
+    "cir",
+    # Liquidity
+    "ldr",
+    "lar",
+    "loanToEarningAsset",
+    "depositToEarningAsset",
+    "liquidityToLiability",
+    # Asset quality
+    "npl",
+    "provisionCoverage",
+    "badDebtToAsset",
+    "writeoffRate",
 )
 
-#: Bank set: NPL replaces the margins/liquidity SSI reports as 0 for banks.
-BANK_RATIOS: tuple[str, ...] = ("roe", "roa", "npl", "pe", "pb")
+#: Securities-company set: general ratios excluding inventory/interest-coverage items.
+SECURITIES_RATIOS: tuple[str, ...] = tuple(
+    r
+    for r in GENERAL_RATIOS
+    if r
+    not in {
+        "roic",
+        "daysInventory",
+        "cashConversionCycle",
+        "interestCoverage",
+        "shortOnLongDebt",
+    }
+)
 
-#: Securities-company set (SSI publishes no NPL, NIM, CAR, LDR or CIR for them).
-SECURITIES_RATIOS: tuple[str, ...] = ("roe", "roa", "pe", "pb")
-
-#: Safe default for financial sectors that fit neither the general, bank nor
-#: securities template (e.g. insurers: no cost-of-goods margin, no working-capital
-#: liquidity, and SSI publishes no combined ratio). ROE, ROA, P/E and P/B are the
-#: four multiples that are meaningful for any financial company.
-INSURANCE_RATIOS: tuple[str, ...] = ("roe", "roa", "pe", "pb")
+#: Insurance-company set: valuation, profitability, growth, solvency, liquidity, and capex.
+INSURANCE_RATIOS: tuple[str, ...] = (
+    # Valuation
+    "pe",
+    "pb",
+    "dividendYield",
+    "eps",
+    "bvps",
+    # Profitability
+    "roe",
+    "roa",
+    "postTaxOnPreTax",
+    "preTaxOnEbit",
+    # Growth
+    "epsGrowth",
+    "bvpsGrowth",
+    "ebitdaPerShareGrowth",
+    # Solvency
+    "debtEquity",
+    "debtAsset",
+    "payableToEquity",
+    "equityToAsset",
+    "assetToEquity",
+    # Liquidity
+    "currentRatio",
+    "quickRatio",
+    "cashToEquity",
+    "cashToMarketCap",
+    # Efficiency
+    "capexToFixedAsset",
+)
 
 #: The ratio set for each peer group.
 RATIO_SETS: dict[RatioGroup, tuple[str, ...]] = {
@@ -63,83 +162,274 @@ RATIO_SETS: dict[RatioGroup, tuple[str, ...]] = {
 BANK_SECTORS: frozenset[str] = frozenset({"Banks"})
 #: ICB level-2 sectors that are securities firms (compared only with securities).
 SECURITIES_SECTORS: frozenset[str] = frozenset({"Financial Services"})
-#: ICB level-2 sectors that use the safe-default financial ratio set.
+#: ICB level-2 sectors that use the insurance financial ratio set.
 INSURANCE_SECTORS: frozenset[str] = frozenset({"Insurance"})
 
 #: Ratios where a higher value is better.
 HIGHER_IS_BETTER: frozenset[str] = frozenset(
     {
         "grossProfitMargin",
+        "operatingProfitMargin",
         "netProfitMargin",
         "roe",
         "roa",
         "roic",
+        "dividendYield",
+        "epsGrowth",
+        "bvpsGrowth",
+        "ebitdaPerShareGrowth",
+        "interestCoverage",
+        "equityToAsset",
         "currentRatio",
         "quickRatio",
-        "dividendYield",
+        "cashToEquity",
+        "cashToMarketCap",
+        "assetTurnover",
+        "revenueToWorkingCapital",
+        "daysPayable",
+        "nim",
+        "netProfitToToi",
+        "preProvisionToToi",
+        "nonInterestToToi",
+        "loanGrowth",
+        "liquidityToLiability",
+        "provisionCoverage",
     }
 )
 #: Ratios where a lower value is better.
-LOWER_IS_BETTER: frozenset[str] = frozenset({"debtEquity", "debtAsset", "npl"})
-#: Valuation multiples: neutral (neither higher nor lower is inherently better).
-NEUTRAL: frozenset[str] = frozenset({"pe", "pb"})
-
-#: Ratios the adapter normalizes to a 0-100 percentage (the rest are multiples).
-PERCENTAGE_RATIOS: frozenset[str] = frozenset(
-    {"roe", "roa", "roic", "grossProfitMargin", "netProfitMargin", "dividendYield", "npl"}
+LOWER_IS_BETTER: frozenset[str] = frozenset(
+    {
+        "debtEquity",
+        "debtAsset",
+        "debtToEbitda",
+        "payableToEquity",
+        "shortOnLongDebt",
+        "assetToEquity",
+        "daysReceivable",
+        "daysInventory",
+        "cashConversionCycle",
+        "cir",
+        "npl",
+        "badDebtToAsset",
+        "writeoffRate",
+    }
 )
+#: Valuation, per-share and structural funding ratios (neither direction is inherently better).
+NEUTRAL: frozenset[str] = frozenset(
+    {
+        "pe",
+        "pb",
+        "evToEbitda",
+        "eps",
+        "bvps",
+        "postTaxOnPreTax",
+        "preTaxOnEbit",
+        "capexToFixedAsset",
+        "ldr",
+        "lar",
+        "loanToEarningAsset",
+        "depositToEarningAsset",
+    }
+)
+
+#: Ratios the adapter normalizes to a 0-100 percentage.
+PERCENTAGE_RATIOS: frozenset[str] = frozenset(
+    {
+        "roe",
+        "roa",
+        "roic",
+        "grossProfitMargin",
+        "operatingProfitMargin",
+        "netProfitMargin",
+        "dividendYield",
+        "epsGrowth",
+        "bvpsGrowth",
+        "ebitdaPerShareGrowth",
+        "equityToAsset",
+        "cashToEquity",
+        "cashToMarketCap",
+        "capexToFixedAsset",
+        "nim",
+        "netProfitToToi",
+        "preProvisionToToi",
+        "nonInterestToToi",
+        "loanGrowth",
+        "cir",
+        "ldr",
+        "lar",
+        "loanToEarningAsset",
+        "depositToEarningAsset",
+        "liquidityToLiability",
+        "npl",
+        "provisionCoverage",
+        "badDebtToAsset",
+        "writeoffRate",
+    }
+)
+
+#: Display unit for every ratio key.
+RATIO_UNITS: dict[str, RatioUnit] = {
+    **dict.fromkeys(PERCENTAGE_RATIOS, "percent"),
+    "pe": "multiple",
+    "pb": "multiple",
+    "evToEbitda": "multiple",
+    "eps": "vnd",
+    "bvps": "vnd",
+    "postTaxOnPreTax": "multiple",
+    "preTaxOnEbit": "multiple",
+    "debtEquity": "multiple",
+    "debtAsset": "multiple",
+    "debtToEbitda": "multiple",
+    "payableToEquity": "multiple",
+    "shortOnLongDebt": "multiple",
+    "interestCoverage": "multiple",
+    "assetToEquity": "multiple",
+    "currentRatio": "multiple",
+    "quickRatio": "multiple",
+    "assetTurnover": "multiple",
+    "revenueToWorkingCapital": "multiple",
+    "daysReceivable": "days",
+    "daysInventory": "days",
+    "daysPayable": "days",
+    "cashConversionCycle": "days",
+}
 
 #: Ratios where a non-positive value is not meaningful: excluded from the peer
 #: statistics and shown "n/m". A loss-maker has a negative or undefined P/E, not a
 #: cheap one.
-NON_POSITIVE_IS_NM: frozenset[str] = frozenset({"pe", "pb", "dilutedPe"})
+NON_POSITIVE_IS_NM: frozenset[str] = frozenset({"pe", "pb", "dilutedPe", "evToEbitda"})
 
-#: Display category of each ratio, grouping the scorecard cards. ``asset_quality``
-#: exists only in the bank set (NPL); the general set has no such ratio.
-RatioCategory = Literal["profitability", "solvency", "liquidity", "valuation", "asset_quality"]
+#: Display category of each ratio, grouping the scorecard cards.
+RatioCategory = Literal[
+    "valuation",
+    "profitability",
+    "growth",
+    "solvency",
+    "liquidity",
+    "efficiency",
+    "asset_quality",
+]
 
 #: Category display names, published to the UI so it never hardcodes a label.
 RATIO_CATEGORY_LABELS: dict[RatioCategory, str] = {
+    "valuation": "Valuation",
     "profitability": "Profitability",
+    "growth": "Growth",
     "solvency": "Solvency",
     "liquidity": "Liquidity",
-    "valuation": "Valuation",
+    "efficiency": "Efficiency",
     "asset_quality": "Asset quality",
 }
 
 #: Short human-readable name of each ratio key.
 RATIO_LABELS: dict[str, str] = {
+    "pe": "P/E",
+    "pb": "P/B",
+    "evToEbitda": "EV/EBITDA",
+    "dividendYield": "Dividend yield",
+    "eps": "EPS",
+    "bvps": "BVPS",
     "grossProfitMargin": "Gross margin",
+    "operatingProfitMargin": "Operating margin",
     "netProfitMargin": "Net margin",
     "roe": "ROE",
     "roa": "ROA",
     "roic": "ROIC",
+    "postTaxOnPreTax": "Net / pre-tax profit",
+    "preTaxOnEbit": "Pre-tax / EBIT",
+    "epsGrowth": "EPS growth",
+    "bvpsGrowth": "BVPS growth",
+    "ebitdaPerShareGrowth": "EBITDA/share growth",
     "debtEquity": "Debt/equity",
     "debtAsset": "Debt/assets",
+    "debtToEbitda": "Debt/EBITDA",
+    "payableToEquity": "Liabilities/equity",
+    "shortOnLongDebt": "Short/long debt",
+    "interestCoverage": "Interest coverage",
+    "equityToAsset": "Equity/assets",
+    "assetToEquity": "Assets/equity",
     "currentRatio": "Current ratio",
     "quickRatio": "Quick ratio",
-    "pe": "P/E",
-    "pb": "P/B",
-    "dividendYield": "Dividend yield",
+    "cashToEquity": "Cash/equity",
+    "cashToMarketCap": "Cash/market cap",
+    "assetTurnover": "Asset turnover",
+    "revenueToWorkingCapital": "Revenue/working capital",
+    "daysReceivable": "DSO (days receivable)",
+    "daysInventory": "DIO (days inventory)",
+    "daysPayable": "DPO (days payable)",
+    "cashConversionCycle": "Cash conversion cycle",
+    "capexToFixedAsset": "Capex/fixed assets",
+    "nim": "NIM",
+    "netProfitToToi": "Net profit/TOI",
+    "preProvisionToToi": "PPOP/TOI",
+    "nonInterestToToi": "Non-interest/TOI",
+    "loanGrowth": "Loan growth",
+    "cir": "Cost-to-income (CIR)",
+    "ldr": "Loan-to-deposit (LDR)",
+    "lar": "Loans/assets (LAR)",
+    "loanToEarningAsset": "Loans/earning assets",
+    "depositToEarningAsset": "Deposits/earning assets",
+    "liquidityToLiability": "Liquid assets/liabilities",
     "npl": "NPL ratio",
+    "provisionCoverage": "Provision coverage",
+    "badDebtToAsset": "Bad debt/assets",
+    "writeoffRate": "Write-off rate",
 }
 
 #: Category of each ratio key. Every ratio in every group set has an entry; a key
 #: missing here would be a configuration bug, so :func:`ratio_category` raises.
 RATIO_CATEGORIES: dict[str, RatioCategory] = {
+    "pe": "valuation",
+    "pb": "valuation",
+    "evToEbitda": "valuation",
+    "dividendYield": "valuation",
+    "eps": "valuation",
+    "bvps": "valuation",
     "grossProfitMargin": "profitability",
+    "operatingProfitMargin": "profitability",
     "netProfitMargin": "profitability",
     "roe": "profitability",
     "roa": "profitability",
     "roic": "profitability",
+    "postTaxOnPreTax": "profitability",
+    "preTaxOnEbit": "profitability",
+    "nim": "profitability",
+    "netProfitToToi": "profitability",
+    "preProvisionToToi": "profitability",
+    "nonInterestToToi": "profitability",
+    "epsGrowth": "growth",
+    "bvpsGrowth": "growth",
+    "ebitdaPerShareGrowth": "growth",
+    "loanGrowth": "growth",
     "debtEquity": "solvency",
     "debtAsset": "solvency",
+    "debtToEbitda": "solvency",
+    "payableToEquity": "solvency",
+    "shortOnLongDebt": "solvency",
+    "interestCoverage": "solvency",
+    "equityToAsset": "solvency",
+    "assetToEquity": "solvency",
     "currentRatio": "liquidity",
     "quickRatio": "liquidity",
-    "pe": "valuation",
-    "pb": "valuation",
-    "dividendYield": "valuation",
+    "cashToEquity": "liquidity",
+    "cashToMarketCap": "liquidity",
+    "ldr": "liquidity",
+    "lar": "liquidity",
+    "loanToEarningAsset": "liquidity",
+    "depositToEarningAsset": "liquidity",
+    "liquidityToLiability": "liquidity",
+    "assetTurnover": "efficiency",
+    "revenueToWorkingCapital": "efficiency",
+    "daysReceivable": "efficiency",
+    "daysInventory": "efficiency",
+    "daysPayable": "efficiency",
+    "cashConversionCycle": "efficiency",
+    "capexToFixedAsset": "efficiency",
+    "cir": "efficiency",
     "npl": "asset_quality",
+    "provisionCoverage": "asset_quality",
+    "badDebtToAsset": "asset_quality",
+    "writeoffRate": "asset_quality",
 }
 
 RatioDirection = Literal["higher", "lower", "neutral"]
@@ -212,8 +502,13 @@ def category_label(category: RatioCategory) -> str:
 
 
 def is_percentage_ratio(ratio: str) -> bool:
-    """Return True when ``ratio`` is a 0-100 percentage (else it is a multiple)."""
+    """Return True when ``ratio`` is a 0-100 percentage (else it is a multiple/days/VND)."""
     return ratio in PERCENTAGE_RATIOS
+
+
+def ratio_unit(ratio: str) -> RatioUnit:
+    """Return the display unit of ``ratio`` (defaults to ``multiple``)."""
+    return RATIO_UNITS.get(ratio, "multiple")
 
 
 def include_in_stats(ratio: str, value: float | None) -> bool:
@@ -294,11 +589,13 @@ __all__ = [
     "RATIO_CATEGORY_LABELS",
     "RATIO_LABELS",
     "RATIO_SETS",
+    "RATIO_UNITS",
     "SECURITIES_RATIOS",
     "SECURITIES_SECTORS",
     "RatioCategory",
     "RatioDirection",
     "RatioGroup",
+    "RatioUnit",
     "category_label",
     "direction_for",
     "include_in_stats",
@@ -309,6 +606,7 @@ __all__ = [
     "ratio_group_for",
     "ratio_label",
     "ratio_set_for",
+    "ratio_unit",
     "trim_ratios",
     "winsorized_mean",
 ]

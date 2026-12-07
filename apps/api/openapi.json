@@ -4326,6 +4326,17 @@
             "title": "Ratio",
             "type": "string"
           },
+          "unit": {
+            "default": "multiple",
+            "enum": [
+              "percent",
+              "multiple",
+              "days",
+              "vnd"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "value": {
             "anyOf": [
               {

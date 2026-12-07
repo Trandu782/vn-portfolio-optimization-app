@@ -2627,6 +2627,12 @@ export interface components {
             peers?: components["schemas"]["PeerStatistic"];
             /** Ratio */
             ratio: string;
+            /**
+             * Unit
+             * @default multiple
+             * @enum {string}
+             */
+            unit: "percent" | "multiple" | "days" | "vnd";
             /** Value */
             value?: number | null;
         };

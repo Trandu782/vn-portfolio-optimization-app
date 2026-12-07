@@ -117,7 +117,7 @@ export function FundamentalsDetail({
         <div className="space-y-1">
           <span className="flex items-center text-xs font-medium text-fg">
             Reporting period
-            <InfoTip text="Switch between TTM (Q1–Q3 SSI), audited Annual (SSI + TCBS), and Quarterly (TCBS Q1–Q4)." />
+            <InfoTip text="Switch between TTM (SSI + TCBS enrichment), audited Annual (SSI + TCBS), and Quarterly (TCBS Q1–Q4)" />
           </span>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Reporting period type">
             {PERIOD_TYPE_OPTIONS.map((option) => {

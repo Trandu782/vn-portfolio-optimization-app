@@ -19,6 +19,7 @@ import type {
 } from "./api";
 
 export type PeriodType = "ttm" | "annual" | "quarter";
+export type RatioUnit = "percent" | "multiple" | "days" | "vnd";
 
 /** A peer set below this count is too small to rank against; warn instead. */
 export const MIN_PEERS = 5;
@@ -59,25 +60,39 @@ export function groupLabel(ratioGroup: string | null | undefined): string {
 }
 
 /**
- * Format one ratio value. Percentages are stored on a 0-100 scale ("17.3" is
- * 17.3%), so they render with a ``%`` sign and one decimal; multiples use two.
+ * Format one ratio value according to its unit:
+ * - ``percent``: ``17.3%`` (stored on a 0-100 scale)
+ * - ``multiple``: ``1.40x``
+ * - ``days``: ``54 d``
+ * - ``vnd``: ``4,972 ₫``
  * A missing value renders as "n/m".
  */
 export function formatRatioValue(
   value: number | null | undefined,
   isPercentage: boolean,
   digits = 1,
+  unit?: RatioUnit,
 ): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return "n/m";
   }
-  return isPercentage ? `${value.toFixed(digits)}%` : value.toFixed(2);
+  const resolvedUnit: RatioUnit = unit ?? (isPercentage ? "percent" : "multiple");
+  switch (resolvedUnit) {
+    case "percent":
+      return `${value.toFixed(digits)}%`;
+    case "days":
+      return `${Math.round(value)} d`;
+    case "vnd":
+      return `${Math.round(value).toLocaleString("en-US")} ₫`;
+    default:
+      return `${value.toFixed(2)}x`;
+  }
 }
 
 /** Format a ratio's own value, honouring the backend's "not meaningful" flag. */
 export function ratioDisplayValue(ratio: FundamentalsRatio): string {
   if (ratio.not_meaningful) return "n/m";
-  return formatRatioValue(ratio.value, ratio.is_percentage);
+  return formatRatioValue(ratio.value, ratio.is_percentage, 1, ratio.unit);
 }
 
 /** Format a percentile rank (0-100) as a whole percentage, or "n/m" when absent. */
@@ -156,20 +171,20 @@ export function verdictTone(verdict: RatioVerdict): VerdictTone {
   }
 }
 
-/** Tailwind text colour per tone (literal classes so Tailwind keeps them). */
+/** Semantic text colour per tone (Graphite ramp tokens). */
 export const TONE_TEXT_CLASS: Record<VerdictTone, string> = {
-  good: "text-emerald-700 dark:text-emerald-400",
-  bad: "text-red-700 dark:text-red-400",
-  warn: "text-amber-700 dark:text-amber-400",
-  neutral: "text-gray-700 dark:text-gray-300",
+  good: "text-positive",
+  bad: "text-negative",
+  warn: "text-warn",
+  neutral: "text-fg-secondary",
 };
 
-/** Tailwind chip colours per tone (literal classes so Tailwind keeps them). */
+/** Semantic subtle chip colours per tone (Graphite ramp tokens). */
 export const TONE_CHIP_CLASS: Record<VerdictTone, string> = {
-  good: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-  bad: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200",
-  warn: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-  neutral: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
+  good: "bg-positive-subtle text-positive",
+  bad: "bg-negative-subtle text-negative",
+  warn: "bg-warn-subtle text-warn",
+  neutral: "bg-raised text-fg-secondary",
 };
 
 /** One category's ratios, in the API's ratio-set order. */
@@ -347,14 +362,28 @@ export function formatPeriodOptionLabel(period: string, periodType: PeriodType):
   return quarter ? `${year} ${quarter} (${period})` : period;
 }
 
+/** Sentence-case short label for a reporting period type. */
+export function periodTypeShortLabel(periodType: string): string {
+  switch (periodType) {
+    case "ttm":
+      return "TTM";
+    case "annual":
+      return "Annual";
+    case "quarter":
+      return "Quarterly";
+    default:
+      return periodType;
+  }
+}
+
 /** Period-type explanation shown under the Period toggle. */
 export function periodHelperNote(periodType: PeriodType): string {
   switch (periodType) {
     case "ttm":
-      return "Trailing twelve months (Q1–Q3 from SSI).";
+      return "Trailing twelve months (SSI + TCBS enrichment)";
     case "annual":
-      return "Audited full-year ratios (SSI + TCBS historical backfill).";
+      return "Audited full-year ratios (SSI + TCBS historical backfill)";
     case "quarter":
-      return "TCBS quarterly (Q1–Q4): margins & leverage/liquidity are quarterly; P/E, P/B, ROE & ROA are trailing 12 months at quarter-end.";
+      return "TCBS quarterly (Q1–Q4): margins & leverage/liquidity are quarterly; P/E, P/B, ROE & ROA are trailing 12 months at quarter-end";
   }
 }

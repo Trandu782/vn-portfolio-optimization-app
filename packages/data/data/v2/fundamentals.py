@@ -34,6 +34,7 @@ from data.v2.analytics.universe_reader import UniverseSnapshot, load_universe_sn
 from data.v2.precompute_schemas import RatioRecord, SectorStatisticRecord
 from data.v2.ratios import (
     RATIO_SETS,
+    RatioUnit,
     category_label,
     direction_for,
     include_in_stats,
@@ -43,6 +44,7 @@ from data.v2.ratios import (
     ratio_category,
     ratio_group_for,
     ratio_label,
+    ratio_unit,
     winsorized_mean,
 )
 from data.v2.store import V2Store
@@ -209,6 +211,7 @@ class RatioPeerComparison(BaseModel):
     category: str
     category_label: str
     is_percentage: bool = False
+    unit: RatioUnit = "multiple"
     direction: str = "neutral"
     value: float | None = None
     not_meaningful: bool = False
@@ -380,6 +383,7 @@ class FundamentalsService:
                     category=category,
                     category_label=category_label(category),
                     is_percentage=is_percentage_ratio(ratio),
+                    unit=ratio_unit(ratio),
                     direction=direction_for(ratio),
                     value=target_value,
                     not_meaningful=not include_in_stats(ratio, target_value),

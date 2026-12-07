@@ -16,7 +16,7 @@ from data.v2.ratio_verify import (
     sector_peer_counts,
     summarize_ratios,
 )
-from data.v2.ratios import GENERAL_RATIOS
+from data.v2.ratios import BANK_RATIOS, GENERAL_RATIOS
 
 AS_OF = date(2025, 12, 31)
 Q4 = date(2025, 12, 31)
@@ -85,7 +85,7 @@ def test_null_shares_by_group_is_per_ratio_and_row() -> None:
     assert shares["npl"] == 0.5
     assert shares["pe"] == 0.5
     assert shares["roe"] == 0.0
-    assert set(shares) == {"roe", "roa", "npl", "pe", "pb"}
+    assert set(shares) == set(BANK_RATIOS)
 
 
 def test_null_shares_latest_by_group_uses_only_the_newest_period() -> None:

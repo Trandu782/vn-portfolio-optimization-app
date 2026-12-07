@@ -38,10 +38,18 @@ FRACTION_LIKE_THRESHOLDS: dict[str, float] = {
     "roe": 1.0,
     "roic": 1.0,
     "grossProfitMargin": 1.0,
+    "operatingProfitMargin": 1.0,
     "netProfitMargin": 1.0,
     "roa": 0.25,
     "npl": 0.25,
     "dividendYield": 0.1,
+    "nim": 0.25,
+    "cir": 1.0,
+    "ldr": 1.0,
+    "lar": 1.0,
+    "provisionCoverage": 1.0,
+    "badDebtToAsset": 0.1,
+    "writeoffRate": 0.05,
 }
 
 
@@ -66,15 +74,25 @@ class OutlierParams(BaseModel):
     abs_bounds: dict[str, float] = {
         "pe": 500.0,
         "pb": 200.0,
+        "evToEbitda": 500.0,
         "roe": 300.0,
         "roa": 150.0,
         "roic": 300.0,
         "grossProfitMargin": 100.0,
+        "operatingProfitMargin": 500.0,
         "netProfitMargin": 500.0,
         "debtEquity": 300.0,
         "debtAsset": 20.0,
+        "debtToEbitda": 500.0,
         "npl": 100.0,
         "dividendYield": 100.0,
+        "nim": 50.0,
+        "cir": 300.0,
+        "ldr": 500.0,
+        "lar": 100.0,
+        "provisionCoverage": 2000.0,
+        "badDebtToAsset": 100.0,
+        "writeoffRate": 100.0,
     }
 
 

@@ -13,6 +13,7 @@ import {
   groupByCategory,
   groupLabel,
   periodHelperNote,
+  periodTypeShortLabel,
   periodsForType,
   ratioDisplayValue,
   reportingPeriodLabel,
@@ -38,6 +39,7 @@ function ratio(overrides: Partial<FundamentalsRatio> = {}): FundamentalsRatio {
     category: "profitability",
     category_label: "Profitability",
     is_percentage: true,
+    unit: "percent",
     direction: "higher",
     not_meaningful: false,
     value: 16,
@@ -55,11 +57,14 @@ test("group labels never say Securities and map every group", () => {
   assert.equal(groupLabel("mystery"), "General companies");
 });
 
-test("ratio formatting keeps percentages on the 0-100 scale and uses n/m for null", () => {
+test("ratio formatting handles percent, multiple, days, vnd and n/m for null", () => {
   assert.equal(formatRatioValue(17.3, true), "17.3%");
-  assert.equal(formatRatioValue(10, false), "10.00");
+  assert.equal(formatRatioValue(10, false), "10.00x");
+  assert.equal(formatRatioValue(54.2, false, 1, "days"), "54 d");
+  assert.equal(formatRatioValue(4972, false, 1, "vnd"), "4,972 ₫");
   assert.equal(formatRatioValue(null, true), "n/m");
   assert.equal(ratioDisplayValue(ratio({ value: 5 })), "5.0%");
+  assert.equal(ratioDisplayValue(ratio({ value: 4972, is_percentage: false, unit: "vnd" })), "4,972 ₫");
   assert.equal(ratioDisplayValue(ratio({ not_meaningful: true, value: -2 })), "n/m");
   assert.equal(formatPercentileRank(72.4), "72%");
   assert.equal(formatPercentileRank(null), "n/m");
@@ -188,5 +193,9 @@ test("availablePeriodTypes, periodsForType, formatPeriodOptionLabel, and periodH
   assert.deepEqual(periodsForType(available, "annual"), ["2025-12-31", "2024-12-31"]);
   assert.equal(formatPeriodOptionLabel("2025-12-31", "annual"), "2025");
   assert.equal(formatPeriodOptionLabel("2026-09-30", "quarter"), "2026 Q3 (2026-09-30)");
+  assert.equal(periodTypeShortLabel("ttm"), "TTM");
+  assert.equal(periodTypeShortLabel("annual"), "Annual");
+  assert.equal(periodTypeShortLabel("quarter"), "Quarterly");
+  assert.match(periodHelperNote("ttm"), /SSI \+ TCBS enrichment/);
   assert.match(periodHelperNote("quarter"), /trailing 12 months/i);
 });
