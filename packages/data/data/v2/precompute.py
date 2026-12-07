@@ -446,12 +446,14 @@ class V2PrecomputeService:
         report.steps.append(_timed(liq_step, t0))
 
         t0 = time.perf_counter()
+        ratios_cache: dict[tuple[str, date, str], RatioRecord] = {}
         ratios_step = self._sync_ratios(
             target,
             mode=mode,
             limit=limit,
             universe=universe,
             deadline_monotonic=deadline,
+            existing_ratios_cache=ratios_cache,
         )
         report.steps.append(_timed(ratios_step, t0))
 
@@ -482,7 +484,9 @@ class V2PrecomputeService:
         else:
             with session_scope(self._session_factory) as session:
                 store = V2Store(session)
-                loaded_ratios = store.list_ratios()
+                loaded_ratios = (
+                    list(ratios_cache.values()) if ratios_cache else store.list_ratios()
+                )
                 loaded_sectors = store.list_sectors()
             t0 = time.perf_counter()
             report.steps.append(
@@ -1402,6 +1406,7 @@ class V2PrecomputeService:
         limit: int | None,
         universe: Sequence[TickerRecord] | None = None,
         deadline_monotonic: float | None = None,
+        existing_ratios_cache: dict[tuple[str, date, str], RatioRecord] | None = None,
     ) -> StepResult:
         """Fetch and store per-ticker ratios.
 
@@ -1457,6 +1462,11 @@ class V2PrecomputeService:
                 if (prog := ratio_progress.get(ticker.upper())) is None or prog.state != "done"
             ][: max(0, limit)]
         total = len(candidates)
+        cache = existing_ratios_cache if existing_ratios_cache is not None else {}
+        if candidates and not cache:
+            with session_scope(self._session_factory) as session:
+                for row in V2Store(session).list_ratios():
+                    cache[(row.symbol.upper(), row.period, row.period_type)] = row
         processed = 0
         failures = 0
         written = 0
@@ -1499,19 +1509,26 @@ class V2PrecomputeService:
                         # SSI Q4 (lengthReport=4, ttmType=null) publishes no ratios;
                         # skip empty placeholders so backfilled quarter rows stay intact.
                         continue
-                    ratio_rows.append(
-                        RatioRecord(
-                            symbol=ticker,
-                            period=period.period,
-                            period_type=period.period_type,
-                            ratio_group=group,
-                            ratios=trimmed,
-                            source=period.provider,
-                            data_as_of=target,
-                        )
+                    prev = cache.get((ticker.upper(), period.period, period.period_type))
+                    if prev is not None:
+                        for key, prev_val in prev.ratios.items():
+                            if trimmed.get(key) is None and prev_val is not None:
+                                trimmed[key] = prev_val
+                        trimmed = trim_ratios(trimmed, sector)
+                    rec = RatioRecord(
+                        symbol=ticker,
+                        period=period.period,
+                        period_type=period.period_type,
+                        ratio_group=group,
+                        ratios=trimmed,
+                        source=period.provider,
+                        data_as_of=target,
                     )
+                    ratio_rows.append(rec)
                 with session_scope(self._session_factory) as session:
                     added = V2Store(session).upsert_ratios(ratio_rows)
+                for rec in ratio_rows:
+                    cache[(rec.symbol.upper(), rec.period, rec.period_type)] = rec
                 written += added
                 self._record_progress(
                     ticker, "ratios", "done", last_date=target, rows=len(ratio_rows)

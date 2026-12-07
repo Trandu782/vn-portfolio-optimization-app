@@ -1640,6 +1640,68 @@ def test_stale_halted_ticker_does_not_expand_overlap_window_for_active_tickers(
     assert any("2025-12-" in str(p) for p in vcb_overlap_params), vcb_overlap_params
 
 
+def test_precompute_ratios_preserves_existing_tcbs_keys_on_overlap(
+    factory: sessionmaker[Session],
+) -> None:
+    """Weekly SSI ratio refreshes must not wipe out TCBS-only keys on overlapping rows."""
+    period = date(2026, 9, 30)
+    fake = FakeSources(
+        bars_by_ticker={"VCB": _bars(START, AS_OF)},
+        vn30=["VCB"],
+        vn100=["VCB"],
+        symbols=["VCB"],
+    )
+    fake.ratios_by_ticker["VCB"] = [
+        FinancialRatios(
+            ticker="VCB",
+            period=period,
+            period_type="ttm",
+            provider="ssi_statistics",
+            ratios={"roe": 18.2, "roa": 1.6, "npl": 0.7, "pe": 10.5, "pb": 1.6},
+        )
+    ]
+    clock = _Clock(AS_OF)
+    service = _service(factory, fake.to_sources(), clock)
+    assert service.run(mode="full", start=START).ok
+
+    # Simulate TCBS enrichment adding bank-specific keys to the same TTM row.
+    with session_scope(factory) as session:
+        store = V2Store(session)
+        existing = store.get_ratio("VCB", period, "ttm")
+        assert existing is not None
+        enriched = dict(existing.ratios)
+        enriched.update({"nim": 2.9, "cir": 31.6, "ldr": 101.9, "eps": 4990.0})
+        store.upsert_ratios([existing.model_copy(update={"ratios": enriched})])
+
+    # Advance 8 days so incremental precompute refreshes ratios from SSI again.
+    next_day = AS_OF + timedelta(days=8)
+    fake.bars_by_ticker["VCB"].extend(
+        _bars(AS_OF + timedelta(days=1), next_day, base=fake.bars_by_ticker["VCB"][-1].close + 1.0)
+    )
+    fake.ratios_by_ticker["VCB"] = [
+        FinancialRatios(
+            ticker="VCB",
+            period=period,
+            period_type="ttm",
+            provider="ssi_statistics",
+            ratios={"roe": 18.5, "roa": 1.7, "npl": 0.65, "pe": 10.8, "pb": 1.7},
+        )
+    ]
+    clock.today = next_day
+    assert service.run(mode="incremental", start=START).ok
+
+    with session_scope(factory) as session:
+        after = V2Store(session).get_ratio("VCB", period, "ttm")
+        assert after is not None
+        # SSI values updated, TCBS-only keys preserved.
+        assert after.ratios["roe"] == pytest.approx(18.5)
+        assert after.ratios["pe"] == pytest.approx(10.8)
+        assert after.ratios["nim"] == pytest.approx(2.9)
+        assert after.ratios["cir"] == pytest.approx(31.6)
+        assert after.ratios["ldr"] == pytest.approx(101.9)
+        assert after.ratios["eps"] == pytest.approx(4990.0)
+
+
 
 
 
