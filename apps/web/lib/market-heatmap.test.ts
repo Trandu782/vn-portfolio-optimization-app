@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { HeatmapTickerItem } from "./api";
 import {
   buildSectorHeatmapLayout,
+  computeTooltipPosition,
   heatmapTileColor,
   squarify,
 } from "./market-heatmap.ts";
@@ -83,4 +84,49 @@ test("heatmapTileColor applies VN ceiling/floor/ref convention on 1D and smooth 
   assert.equal(heatmapTileColor(0.1, "1M").bg, "#ca8a04");
   assert.match(heatmapTileColor(10, "YTD").bg, /^rgb\(/);
   assert.match(heatmapTileColor(-10, "CUSTOM").bg, /^rgb\(/);
+});
+
+test("computeTooltipPosition defaults bottom-right and flips cleanly near right and bottom edges", () => {
+  const base = {
+    containerWidth: 800,
+    containerHeight: 460,
+    tooltipWidth: 208,
+    tooltipHeight: 124,
+  };
+
+  assert.deepEqual(computeTooltipPosition({ ...base, x: 100, y: 100 }), {
+    left: 114,
+    top: 114,
+  });
+
+  // Near right edge: flips left of cursor instead of overlapping cursor.
+  assert.deepEqual(computeTooltipPosition({ ...base, x: 750, y: 100 }), {
+    left: 750 - 208 - 14,
+    top: 114,
+  });
+
+  // Near bottom edge: flips above cursor instead of overlapping cursor.
+  assert.deepEqual(computeTooltipPosition({ ...base, x: 100, y: 420 }), {
+    left: 114,
+    top: 420 - 124 - 14,
+  });
+
+  // Near bottom-right corner: flips both left and above.
+  assert.deepEqual(computeTooltipPosition({ ...base, x: 750, y: 420 }), {
+    left: 750 - 208 - 14,
+    top: 420 - 124 - 14,
+  });
+
+  // Clamps cleanly if flipping would cross the left/top edge on a narrow container.
+  assert.deepEqual(
+    computeTooltipPosition({
+      x: 150,
+      y: 90,
+      containerWidth: 260,
+      containerHeight: 160,
+      tooltipWidth: 208,
+      tooltipHeight: 124,
+    }),
+    { left: 8, top: 8 },
+  );
 });

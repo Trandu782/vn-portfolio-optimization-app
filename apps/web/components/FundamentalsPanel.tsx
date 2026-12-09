@@ -25,9 +25,12 @@ const VARIANT_LABELS: Record<string, string> = {
 
 export function FundamentalsPanel({
   comparison,
+  layout = "page",
 }: {
   comparison: FundamentalsComparison;
+  layout?: "page" | "drawer";
 }) {
+  const isDrawer = layout === "drawer";
   const ratios = useMemo(() => comparison.ratios ?? [], [comparison.ratios]);
   const groups = useMemo(() => groupByCategory(ratios), [ratios]);
   const plottable = useMemo(
@@ -48,52 +51,60 @@ export function FundamentalsPanel({
   const verdict = selected ? classifyRatio(selected) : "not_meaningful";
 
   return (
-    <div className="space-y-6">
-      <dl className="grid gap-3 rounded-xl border border-hairline bg-raised/50 p-4 text-xs text-fg-secondary sm:grid-cols-2 lg:grid-cols-3">
-        <div>
+    <div className={isDrawer ? "space-y-5" : "space-y-6"}>
+      <dl
+        className={
+          isDrawer
+            ? "grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border border-hairline bg-raised/50 p-3.5 text-xs text-fg-secondary sm:grid-cols-3"
+            : "grid gap-3 rounded-xl border border-hairline bg-raised/50 p-4 text-xs text-fg-secondary sm:grid-cols-2 lg:grid-cols-3"
+        }
+      >
+        <div className="min-w-0">
           <dt className="font-medium text-fg">Ticker</dt>
-          <dd className="mt-0.5 font-mono">
+          <dd className="mt-0.5 break-words font-mono">
             {comparison.symbol} &middot; {comparison.sector ?? "unknown sector"}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="font-medium text-fg">Peer group</dt>
-          <dd className="mt-0.5">{groupLabel(comparison.ratio_group)}</dd>
+          <dd className="mt-0.5 break-words">{groupLabel(comparison.ratio_group)}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="font-medium text-fg">Reporting period</dt>
-          <dd className="mt-0.5 font-mono tabular-nums">
+          <dd className="mt-0.5 break-words font-mono tabular-nums">
             {reportingPeriodLabel(comparison.period, comparison.period_type)}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="font-medium text-fg">Provider</dt>
-          <dd className="mt-0.5 font-mono">{comparison.provider ?? "unknown"}</dd>
+          <dd className="mt-0.5 break-words font-mono">{comparison.provider ?? "unknown"}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="font-medium text-fg">Data as of</dt>
-          <dd className="mt-0.5 font-mono tabular-nums">
+          <dd className="mt-0.5 break-words font-mono tabular-nums">
             {comparison.data_as_of ?? "unknown"}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="font-medium text-fg">Peer set</dt>
-          <dd className="mt-0.5">{VARIANT_LABELS[comparison.variant] ?? comparison.variant}</dd>
+          <dd className="mt-0.5 break-words">
+            {VARIANT_LABELS[comparison.variant] ?? comparison.variant}
+          </dd>
         </div>
       </dl>
 
-      <FundamentalsScorecard groups={groups} />
-      <FundamentalsTable comparison={comparison} />
+      <FundamentalsScorecard groups={groups} layout={layout} />
+      <FundamentalsTable comparison={comparison} layout={layout} />
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-medium text-fg">Sector distribution</h2>
-          <label className="ml-auto flex items-center gap-2 text-sm">
-            <span className="text-fg-secondary">Ratio</span>
+          <label className="flex items-center gap-2 text-sm sm:ml-auto">
+            <span className="whitespace-nowrap text-fg-secondary">Ratio</span>
             <select
               value={effectiveKey}
               onChange={(event) => setSelectedKey(event.target.value)}
-              className={selectClass}
+              className={`${selectClass} max-w-full`}
             >
               {ratios.map((ratio) => (
                 <option key={ratio.ratio} value={ratio.ratio}>

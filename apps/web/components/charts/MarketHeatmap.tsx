@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Card } from "@/components/ui/Card";
 import {
@@ -13,6 +13,7 @@ import {
 import { useAppStore } from "@/lib/app-store-context";
 import {
   buildSectorHeatmapLayout,
+  computeTooltipPosition,
   heatmapTileColor,
 } from "@/lib/market-heatmap";
 import { formatMarketCapTrillion } from "@/lib/sector-analysis";
@@ -62,8 +63,27 @@ export function MarketHeatmap({
     x: number;
     y: number;
   } | null>(null);
+  const [tooltipDims, setTooltipDims] = useState<{ width: number; height: number }>({
+    width: 208,
+    height: 124,
+  });
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = tooltipRef.current;
+    if (!el || !hovered) return;
+    const width = el.offsetWidth;
+    const height = el.offsetHeight;
+    if (
+      width > 0 &&
+      height > 0 &&
+      (width !== tooltipDims.width || height !== tooltipDims.height)
+    ) {
+      setTooltipDims({ width, height });
+    }
+  }, [hovered, tooltipDims.width, tooltipDims.height]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -141,6 +161,19 @@ export function MarketHeatmap({
 
   const maxLegendPct =
     effectiveTimeframe === "1W" || effectiveTimeframe === "1M" ? 15 : 25;
+
+  const tooltipPos = hovered
+    ? computeTooltipPosition({
+        x: hovered.x,
+        y: hovered.y,
+        containerWidth: size.width,
+        containerHeight: size.height,
+        tooltipWidth: tooltipDims.width,
+        tooltipHeight: tooltipDims.height,
+        offset: 14,
+        padding: 8,
+      })
+    : null;
 
   return (
     <Card className="space-y-3">
@@ -337,44 +370,47 @@ export function MarketHeatmap({
             }),
           )}
 
-        {hovered && (
+        {hovered && tooltipPos && (
           <div
+            ref={tooltipRef}
             style={{
-              left: Math.min(Math.max(8, hovered.x + 12), Math.max(8, size.width - 210)),
-              top: Math.min(Math.max(8, hovered.y + 12), Math.max(8, size.height - 135)),
+              left: tooltipPos.left,
+              top: tooltipPos.top,
             }}
-            className="pointer-events-none absolute z-20 w-48"
+            className="pointer-events-none absolute z-20 w-52"
           >
             <TooltipBox>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-semibold text-fg">{hovered.item.ticker}</span>
-                <span className="font-mono text-[11px] text-fg-muted">
+                <span className="font-mono text-[11px] font-medium text-fg-secondary">
                   {hovered.item.exchange}
                 </span>
               </div>
               <p className="mt-0.5 truncate text-fg-secondary">{hovered.item.sector}</p>
-              <dl className="mt-1.5 space-y-0.5 font-mono text-[11px] tabular-nums">
+              <dl className="mt-1.5 space-y-0.5 border-t border-hairline pt-1.5 font-mono text-[11px] tabular-nums">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-fg-muted">Price</dt>
-                  <dd className="text-fg">{formatClosePrice(hovered.item.close_price)}</dd>
+                  <dt className="text-fg-secondary">Price</dt>
+                  <dd className="font-medium text-fg">
+                    {formatClosePrice(hovered.item.close_price)}
+                  </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-fg-muted">Change</dt>
+                  <dt className="text-fg-secondary">Change</dt>
                   <dd
-                    className={
+                    className={`font-semibold ${
                       (hovered.item.change_percent ?? 0) > 0
                         ? "text-positive"
                         : (hovered.item.change_percent ?? 0) < 0
                           ? "text-negative"
                           : "text-fg"
-                    }
+                    }`}
                   >
                     {formatSignedChange(hovered.item.change_percent)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-fg-muted">Mkt cap</dt>
-                  <dd className="text-fg">
+                  <dt className="text-fg-secondary">Mkt cap</dt>
+                  <dd className="font-medium text-fg">
                     {formatMarketCapTrillion(hovered.item.market_cap)}
                   </dd>
                 </div>

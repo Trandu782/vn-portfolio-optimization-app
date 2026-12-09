@@ -43,9 +43,9 @@ export function TickerDetailDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={`${symbol} fundamentals`}
-        className="relative h-full w-full max-w-xl overflow-y-auto overscroll-contain border-l border-hairline bg-surface p-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-150 ease-unslop"
+        className="relative h-full w-full max-w-3xl overflow-y-auto overscroll-contain border-l border-hairline bg-surface shadow-2xl transition-transform duration-150 ease-unslop"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-hairline pb-3">
+        <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-hairline bg-surface px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-3">
           <h2 className="text-base font-medium text-fg">
             Fundamentals &middot; <span className="font-mono">{symbol}</span>
           </h2>
@@ -58,8 +58,13 @@ export function TickerDetailDrawer({
             <XIcon size={16} />
           </button>
         </div>
-        <div className="mt-4">
-          <FundamentalsDetail symbol={symbol} peerVariant={peerVariant} preset={preset} />
+        <div className="px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <FundamentalsDetail
+            symbol={symbol}
+            peerVariant={peerVariant}
+            preset={preset}
+            layout="drawer"
+          />
         </div>
       </div>
     </div>

@@ -31,7 +31,7 @@ export const AXIS_TICK = {
 
 /** Tailwind classes for the HTML tooltip body. */
 export const TOOLTIP_CLASS =
-  "rounded-lg border border-strong bg-surface/95 px-3 py-2 text-xs text-fg shadow-lg backdrop-blur-sm";
+  "rounded-lg border border-strong bg-surface px-3 py-2 text-xs text-fg shadow-xl";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

@@ -42,11 +42,14 @@ export function FundamentalsDetail({
   symbol,
   peerVariant = "all",
   preset,
+  layout = "page",
 }: {
   symbol: string | null;
   peerVariant?: PeerVariant;
   preset?: string;
+  layout?: "page" | "drawer";
 }) {
+  const isDrawer = layout === "drawer";
   const { dbBackend } = useAppStore();
   const [selection, setSelection] = useState<PeriodSelection>({ symbol });
   const [comparison, setComparison] = useState<FundamentalsComparison | null>(null);
@@ -112,10 +115,10 @@ export function FundamentalsDetail({
   const currentPeriod = requestedPeriod ?? sameSymbolComparison?.period ?? periodChoices[0] ?? "";
 
   const periodBar = sameSymbolComparison ? (
-    <Card className="space-y-2 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <span className="flex items-center text-xs font-medium text-fg">
+    <Card className={isDrawer ? "space-y-2 p-3.5" : "space-y-2 p-4"}>
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className={isDrawer ? "flex flex-wrap items-center gap-2.5" : "space-y-1"}>
+          <span className="flex items-center whitespace-nowrap text-xs font-medium text-fg">
             Reporting period
             <InfoTip text="Switch between TTM (SSI + TCBS enrichment), audited Annual (SSI + TCBS), and Quarterly (TCBS Q1–Q4)" />
           </span>
@@ -131,7 +134,9 @@ export function FundamentalsDetail({
                   aria-pressed={active}
                   title={enabled ? undefined : `No ${option.label.toLowerCase()} ratios stored for ${symbol}`}
                   onClick={() => setSelection({ symbol, periodType: option.id, period: undefined })}
-                  className={`min-h-[36px] rounded-md border px-3 py-1 text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`${
+                    isDrawer ? "min-h-[34px] md:min-h-[30px] px-2.5" : "min-h-[36px] px-3"
+                  } rounded-md border py-1 text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     active
                       ? "border-accent bg-accent text-white"
                       : enabled
@@ -148,7 +153,7 @@ export function FundamentalsDetail({
 
         {periodChoices.length > 0 && (
           <label className="flex items-center gap-2 text-xs">
-            <span className="font-medium text-fg-secondary">Period</span>
+            <span className="whitespace-nowrap font-medium text-fg-secondary">Period</span>
             <select
               aria-label="Historical period"
               value={currentPeriod}
@@ -159,7 +164,7 @@ export function FundamentalsDetail({
                   period: event.target.value,
                 })
               }
-              className={selectClass}
+              className={`${selectClass} max-w-full ${isDrawer ? "md:h-8" : ""}`}
             >
               {periodChoices.map((p) => (
                 <option key={p} value={p}>
@@ -234,7 +239,7 @@ export function FundamentalsDetail({
   return (
     <div className="space-y-4">
       {periodBar}
-      <FundamentalsPanel comparison={comparison} />
+      <FundamentalsPanel comparison={comparison} layout={layout} />
     </div>
   );
 }

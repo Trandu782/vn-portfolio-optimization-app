@@ -37,9 +37,14 @@ function directionHint(direction: string): string {
 
 export function FundamentalsTable({
   comparison,
+  layout = "page",
 }: {
   comparison: FundamentalsComparison;
+  layout?: "page" | "drawer";
 }) {
+  const isDrawer = layout === "drawer";
+  const thCell = isDrawer ? "px-3 py-2 whitespace-nowrap" : tableHeaderCellClass;
+  const tdCell = isDrawer ? "px-3 py-2.5 whitespace-nowrap" : tableBodyCellClass;
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [expandedRatios, setExpandedRatios] = useState<Set<string>>(() => new Set());
   const ratios = useMemo(() => comparison.ratios ?? [], [comparison.ratios]);
@@ -94,7 +99,9 @@ export function FundamentalsTable({
               role="tab"
               aria-selected={activeCategory === "all"}
               onClick={() => setSelectedCategory("all")}
-              className={`min-h-[36px] md:min-h-[32px] rounded-md px-3 text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`${
+                isDrawer ? "min-h-[32px] md:min-h-[28px] px-2.5" : "min-h-[36px] md:min-h-[32px] px-3"
+              } rounded-md text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 activeCategory === "all"
                   ? "border border-hairline bg-surface text-fg"
                   : "border border-transparent text-fg-secondary hover:text-fg"
@@ -111,7 +118,9 @@ export function FundamentalsTable({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setSelectedCategory(group.category)}
-                  className={`min-h-[36px] md:min-h-[32px] rounded-md px-3 text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`${
+                    isDrawer ? "min-h-[32px] md:min-h-[28px] px-2.5" : "min-h-[36px] md:min-h-[32px] px-3"
+                  } rounded-md text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     selected
                       ? "border border-hairline bg-surface text-fg"
                       : "border border-transparent text-fg-secondary hover:text-fg"
@@ -140,24 +149,26 @@ export function FundamentalsTable({
         <table className="min-w-full text-sm">
           <thead>
             <tr className={tableHeaderRowClass}>
-              <th className={`${tableHeaderCellClass} sticky left-0 z-10 bg-raised`}>Ratio</th>
-              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>
+              <th className={`${thCell} sticky left-0 z-10 border-r border-hairline bg-raised`}>
+                Ratio
+              </th>
+              <th className={`${thCell} text-right whitespace-nowrap`}>
                 Ticker value
                 {periodSub}
               </th>
-              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>
+              <th className={`${thCell} text-right whitespace-nowrap`}>
                 Sector median
                 {periodSub}
               </th>
-              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>
+              <th className={`${thCell} text-right whitespace-nowrap`}>
                 Winsorized mean
                 {periodSub}
               </th>
-              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>
+              <th className={`${thCell} text-right whitespace-nowrap`}>
                 Percentile rank
                 {periodSub}
               </th>
-              <th className={`${tableHeaderCellClass} text-right whitespace-nowrap`}>N</th>
+              <th className={`${thCell} text-right whitespace-nowrap`}>N</th>
             </tr>
           </thead>
           <tbody>
@@ -170,6 +181,8 @@ export function FundamentalsTable({
                 ratios={group.ratios}
                 expandedRatios={expandedRatios}
                 onToggleRatio={toggleRatio}
+                tdCell={tdCell}
+                isDrawer={isDrawer}
               />
             ))}
           </tbody>
@@ -186,6 +199,8 @@ function FragmentGroup({
   ratios,
   expandedRatios,
   onToggleRatio,
+  tdCell,
+  isDrawer,
 }: {
   categoryLabel: string;
   count: number;
@@ -193,6 +208,8 @@ function FragmentGroup({
   ratios: FundamentalsRatio[];
   expandedRatios: Set<string>;
   onToggleRatio: (key: string) => void;
+  tdCell: string;
+  isDrawer: boolean;
 }) {
   return (
     <>
@@ -201,7 +218,7 @@ function FragmentGroup({
           <th
             colSpan={6}
             scope="colgroup"
-            className="px-4 py-2 text-left text-xs font-medium text-fg-secondary"
+            className={`${isDrawer ? "px-3 py-2" : "px-4 py-2"} text-left text-xs font-medium text-fg-secondary`}
           >
             <div className="flex items-center justify-between gap-2">
               <span>{categoryLabel}</span>
@@ -225,8 +242,10 @@ function FragmentGroup({
         const descRowId = `ratio-desc-${ratio.ratio}`;
         return (
           <Fragment key={ratio.ratio}>
-            <tr className={tableRowHoverClass}>
-              <td className={`${tableBodyCellClass} sticky left-0 bg-surface whitespace-nowrap`}>
+            <tr className={`group ${tableRowHoverClass}`}>
+              <td
+                className={`${tdCell} sticky left-0 z-10 border-r border-hairline bg-surface whitespace-nowrap transition-colors duration-150 ease-unslop group-hover:bg-raised`}
+              >
                 {description ? (
                   <button
                     type="button"
@@ -248,27 +267,27 @@ function FragmentGroup({
                 <InfoTip text={directionHint(ratio.direction)} />
               </td>
               <td
-                className={`${tableBodyCellClass} text-right font-mono font-medium tabular-nums whitespace-nowrap ${valueTone}`}
+                className={`${tdCell} text-right font-mono font-medium tabular-nums whitespace-nowrap ${valueTone}`}
               >
                 {ratioDisplayValue(ratio)}
               </td>
               <td
-                className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+                className={`${tdCell} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
               >
                 {formatRatioValue(peers?.median, ratio.is_percentage, 1, ratio.unit)}
               </td>
               <td
-                className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+                className={`${tdCell} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
               >
                 {formatRatioValue(peers?.winsorized_mean, ratio.is_percentage, 1, ratio.unit)}
               </td>
               <td
-                className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+                className={`${tdCell} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
               >
                 {formatPercentileRank(peers?.percentile_rank)}
               </td>
               <td
-                className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg`}
+                className={`${tdCell} text-right font-mono tabular-nums whitespace-nowrap text-fg`}
               >
                 <span>{n}</span>
                 {thin && (
@@ -283,7 +302,10 @@ function FragmentGroup({
             </tr>
             {isExpanded && description && (
               <tr id={descRowId} className="border-b border-hairline bg-raised/40">
-                <td colSpan={6} className="px-4 py-3 text-xs leading-5 text-fg-secondary">
+                <td
+                  colSpan={6}
+                  className={`${isDrawer ? "px-3 py-2.5" : "px-4 py-3"} text-xs leading-5 text-fg-secondary`}
+                >
                   <p>{description.summary}</p>
                   <p className="mt-1 text-fg-muted">
                     <span className="font-medium text-fg">How to read it:</span>{" "}

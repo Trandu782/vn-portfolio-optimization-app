@@ -302,3 +302,44 @@ export function heatmapTileColor(
     text: "#ffffff",
   };
 }
+
+/**
+ * Place a floating tooltip near the pointer, defaulting to bottom-right and
+ * flipping cleanly left or above when approaching container edges, then
+ * clamping inside `[padding, container - tooltip - padding]`.
+ */
+export function computeTooltipPosition(input: {
+  x: number;
+  y: number;
+  containerWidth: number;
+  containerHeight: number;
+  tooltipWidth: number;
+  tooltipHeight: number;
+  offset?: number;
+  padding?: number;
+}): { left: number; top: number } {
+  const offset = input.offset ?? 14;
+  const padding = input.padding ?? 8;
+
+  const preferRight = input.x + offset;
+  const flippedLeft = input.x - input.tooltipWidth - offset;
+  const rawLeft =
+    preferRight + input.tooltipWidth > input.containerWidth - padding
+      ? flippedLeft
+      : preferRight;
+
+  const preferBottom = input.y + offset;
+  const flippedTop = input.y - input.tooltipHeight - offset;
+  const rawTop =
+    preferBottom + input.tooltipHeight > input.containerHeight - padding
+      ? flippedTop
+      : preferBottom;
+
+  const maxLeft = Math.max(padding, input.containerWidth - input.tooltipWidth - padding);
+  const maxTop = Math.max(padding, input.containerHeight - input.tooltipHeight - padding);
+
+  return {
+    left: Math.min(Math.max(padding, rawLeft), maxLeft),
+    top: Math.min(Math.max(padding, rawTop), maxTop),
+  };
+}

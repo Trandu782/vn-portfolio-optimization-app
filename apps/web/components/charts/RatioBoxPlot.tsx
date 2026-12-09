@@ -109,6 +109,8 @@ export function RatioBoxPlot({
   const ticks = layoutTicks(stats, x);
   const tone = verdictTone(verdict);
   const markerX = tickerValue === null ? null : clampX(tickerValue);
+  const markerLabelX =
+    markerX === null ? null : Math.min(VIEW_W - 60, Math.max(60, markerX));
   const axisY = CENTER_Y + BOX_H / 2 + 14;
 
   return (
@@ -123,7 +125,7 @@ export function RatioBoxPlot({
       </p>
       <svg
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-        className="w-full"
+        className="block h-auto w-full"
         role="img"
         aria-label={`${label} sector distribution box plot with this ticker marked`}
       >
@@ -145,7 +147,7 @@ export function RatioBoxPlot({
               strokeOpacity={tick.row === 1 ? 0.5 : 1}
             />
             <text
-              x={tick.xPos}
+              x={Math.min(VIEW_W - 36, Math.max(36, tick.xPos))}
               y={axisY + (tick.row === 1 ? 28 : 16)}
               textAnchor="middle"
               fontSize={12}
@@ -214,7 +216,7 @@ export function RatioBoxPlot({
           <title>{`Sector median ${fmt(stats.median)}`}</title>
         </line>
 
-        {markerX !== null && tickerValue !== null && (
+        {markerX !== null && markerLabelX !== null && tickerValue !== null && (
           <g>
             <circle
               cx={markerX}
@@ -227,7 +229,7 @@ export function RatioBoxPlot({
               <title>{`This ticker ${fmt(tickerValue)}`}</title>
             </circle>
             <text
-              x={markerX}
+              x={markerLabelX}
               y={CENTER_Y - BOX_H / 2 - 10}
               textAnchor="middle"
               fontSize={12}
