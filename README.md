@@ -11,13 +11,13 @@ mix you chose:
 
 | Page | Purpose |
 | --- | --- |
-| **Portfolio** | Enter holdings (shares, average cost), cash, optional buy dates; live valuation, weights and a liquidity warning. Saved portfolios and CSV/JSON import/export. |
+| **Portfolio** | Enter holdings (shares, average cost), cash, optional buy dates; live valuation, weights and a liquidity warning. Saved portfolios, CSV/JSON import/export, and auto-detected CSV/XLSX trade-history templates & import (`v3.0.2`). |
 | **P&L** | Unrealized profit and loss from holdings plus average cost alone, net of the sell tax and your brokerage fee, with a per-stock breakdown. |
-| **Optimize** | Pick stocks (seeded from the portfolio, VN30, or V2 sector/index/liquidity filters), money, a timeframe (6M, 1Y, 2Y, 3Y, 5Y, Max or a custom range) and one of three plain goals. Shows the Monte Carlo cloud, the exact efficient frontier, the minimum-variance and maximum-Sharpe points and your current portfolio, with an interactive chart, a risk slider, "Use this portfolio", and the V3 **Out-of-Sample Backtesting (Beta)** section. |
-| **Sector** | Compare ICB level-2 sector returns, beta, R², volatility and correlation against a benchmark (Market sub-tab), and inspect a ticker's TTM ratios against its sector peers (Fundamentals sub-tab). |
+| **Optimize** | Pick stocks (seeded from the portfolio, VN30, or V2 sector/index/liquidity filters), money, a timeframe (6M, 1Y, 2Y, 3Y, 5Y, Max or a custom range) and one of three plain goals. Includes a collapsible **Stock-vs-Benchmark** tracker in Step 1 (`v3.0.2`), the Monte Carlo cloud, exact efficient frontier, min-variance / max-Sharpe / current portfolio points, interactive chart + risk slider, "Use this portfolio", and the V3 **Out-of-Sample Backtesting (Beta)** section. |
+| **Sector** | Compare ICB level-2 sector returns, beta, R², volatility, correlation, a **Market Heatmap** treemap (`v3.0.4`), and expandable top influential constituent drivers (Market sub-tab), or inspect a ticker's TTM, Annual, and Quarterly ratios across 51 metrics with peer box plots and plain-English descriptions (Fundamentals sub-tab). |
 | **Risk** | Volatility, beta, Sharpe, Treynor, Jensen's alpha, maximum drawdown and historical VaR for the current, optimized, equal-weight and benchmark portfolios over its own timeframe, plus interactive performance and drawdown charts, a hoverable correlation heatmap, and a standalone **Stress-Test Resampling** (`v3.0.1`) section for any custom portfolio. |
 | **Rebalance** | Target weights start from the optimized mix (or the current weights) and stay editable; the page returns a lot-rounded order list with costs, using the `full` or `threshold_band` policy. |
-| **Settings** | Your brokerage fee rate and risk-free rate, sent with every calculation and stored in the browser. |
+| **Settings** | Your brokerage fee rate, risk-free rate, and browser-scoped **Database Connection** backend switcher (`Cloudflare R2` vs `Postgres`/`SQLite`), sent with calculations and stored in the browser. |
 
 ### Timeframe and charts
 
@@ -77,9 +77,10 @@ additive `v2_*` tables (`docs/V2_SPEC.md`, `docs/DECISIONS.md`). On top of that:
   (`0006_v2_query_indexes`). The API adds slim/column-projected reads,
   `data_as_of`-keyed caching and `Cache-Control` CDN headers, alongside API/web
   security hardening and a Graphite (light/dark) UI/UX redesign across all routes
-  and charts. Scheduled precompute and Vercel cron are temporarily paused in
-  `v2.0.3` in favor of manual `workflow_dispatch` to stay within the Supabase
-  egress budget.
+  and charts. Weekday scheduled precompute (`47 12 * * 1-5`, 19:47 ICT) was
+  temporarily paused in `v2.0.3` and has since resumed targeting **Cloudflare R2**
+  compressed SQLite snapshots (`$0` Supabase egress), with `workflow_dispatch`
+  supporting both `r2` and `supabase`.
 
 Precompute commands, provider setup/failover and how to add a provider or ratio are
 in `docs/DATA.md` and `docs/V2_PRECOMPUTE_VALIDATION.md`. Run the V2 jobs with:
@@ -90,7 +91,9 @@ python -m data.v2.jobs.precompute --full --start 2023-01-01 --limit 150   # chun
 python -m data.v2.jobs.precompute --incremental --recompute-flags --members VN30
 ```
 
-## V3 — out-of-sample backtesting (Beta)
+## V3 — backtesting, analytics & platform updates
+
+### v3.0.0 — Out-of-Sample Backtesting (Beta)
 
 V3 adds an **Out-of-Sample Backtesting (Beta)** section mounted under the
 **Optimize** tab (`POST /api/v1/backtest`, `GET /api/v1/backtest/options`),
@@ -114,14 +117,75 @@ powered by `packages/core/core/backtest/` (pure `numpy`, `pandas`, `scipy`, and
   warnings. Includes equity/drawdown charts, a strategy comparison table,
   expandable `"Detail"` method guides and a read-only
   `"Portfolios tested in this backtest"` breakdown.
-- **Flexible Portfolio Stress-Test Resampling (v3.0.1)** — Adds a standalone
-  **Stress-Test Resampling** section on `/risk` (no Optimize run required) and a
-  **Frontier Mix** vs **Custom Portfolio** toggle in the Block Bootstrap tab on
-  `/optimize`. Features a reusable weight editor with ticker autocomplete, CSV
-  import, quick-fill presets (**Current Portfolio**, **Saved Portfolios**,
-  **Optimized/Frontier Mix**, **Equal Split 1/N**), `±0.5%` weight-sum
-  validation with one-click normalization, persisted draft state across tabs
-  (`APP_STORAGE_SCHEMA_VERSION = 5`), and per-symbol finite history validation.
+
+### v3.0.1 — Flexible Portfolio Stress-Test Resampling
+
+- Adds a standalone **Stress-Test Resampling** section on `/risk` (no Optimize
+  run required) and a **Frontier Mix** vs **Custom Portfolio** toggle in the
+  Block Bootstrap tab on `/optimize`.
+- Features a reusable weight editor with ticker autocomplete, CSV import,
+  quick-fill presets (**Current Portfolio**, **Saved Portfolios**,
+  **Optimized/Frontier Mix**, **Equal Split 1/N**), `±0.5%` weight-sum validation
+  with one-click normalization, persisted draft state across tabs
+  (`APP_STORAGE_SCHEMA_VERSION = 5`), and per-symbol finite history validation
+  (`MIN_BOOTSTRAP_OBSERVATIONS = 30`).
+
+### Platform & Fundamentals Updates (v3.0.1 → v3.0.2)
+
+- **Annual & Quarterly Fundamentals (TCBS backfill)** — Enables **Annual** and
+  **Quarterly** reporting periods alongside **TTM** on the Fundamentals sub-tab
+  and `GET /api/v1/v2/fundamentals/{symbol}?period_type=...`, backed by TCBS
+  historical ratio backfill (`data.v2.tcbs_import`,
+  `scripts/import_tcbs_ratios.py`).
+- **Cloudflare R2 SQLite Snapshot Backend & Multi-DB Switcher** — Adds
+  zero-egress production reads from compressed `.db.zst` snapshots in a private
+  Cloudflare R2 bucket (`scripts/r2_snapshot.py`, 5-minute `ETag` polling of
+  `manifest.json` into `/tmp/vnopt-r2`), `DataContextRegistry` +
+  `DatabaseBackendMiddleware` (`GET /api/v1/data/backends`, `X-Database-Backend`
+  header, read-only guards, isolated caches), and a browser-scoped switcher in
+  the navbar freshness badge and `/settings` (**Database Connection**) for
+  side-by-side R2 vs Supabase comparison.
+
+### v3.0.2 — Trade-History Import & Optimize Step 1 Tracker
+
+- **Portfolio Trading-History Templates & CSV/XLSX Import** — Adds downloadable
+  `Template XLSX` (lazy-loaded `exceljs` workbook with `"Trades"` dropdown
+  validation and `"Instructions"` sheet) and `Template CSV` on `/portfolio`, plus
+  unified auto-detected CSV/XLSX import supporting both holdings snapshots and
+  chronological `BUY`/`SELL` trade logs (moving-average cost basis, folding buy
+  fees into cost, omitting closed positions, and rejecting oversells).
+- **Optimize Step 1 Collapsible Stock-vs-Benchmark Tracker** — Adds a
+  collapsible comparison panel inside Step 1 (`POST /api/v1/universe/compare`,
+  `core.risk.compare_stocks`) with a normalized cumulative return chart (top-8
+  default visible series + equal-weight basket), sortable metrics table (total
+  return, excess return, annualized return, volatility, Sharpe, beta), `Details`
+  / `Remove` actions, and bidirectional benchmark/timeframe sync.
+
+### v3.0.3 — Expanded Financial Ratios & Category Filtering
+
+- **51-Ratio Fundamentals Taxonomy** — Expands `GENERAL_RATIOS`, `BANK_RATIOS`,
+  `SECURITIES_RATIOS`, and `INSURANCE_RATIOS` to cover 51 distinct financial
+  ratios across Valuation, Profitability, Growth, Solvency, Liquidity, Efficiency,
+  and Asset Quality (adding EV/EBITDA, dividend yield, EPS/BVPS, growth rates,
+  bank NIM/CIR/LDR/NPL/provision coverage, and more).
+- **Category Tabs & Ratio Preservation** — Adds category filter tabs (`All` +
+  per-category) and refined table formatting in the Fundamentals detail view, and
+  preserves TCBS-only ratios during incremental SSI precompute refreshes.
+
+### v3.0.4 — Market Heatmap, Sector Drivers & Ratio Tooltips
+
+- **Market Heatmap Treemap** — Adds an interactive treemap on `/sector`
+  (`GET /api/v1/v2/market-heatmap`) for **Top 100 Cap** and **VN30** across
+  `1D`, `1W`, `1M`, `YTD`, and the active **Sector window**, grouped by ICB
+  sector with market-cap tile sizing and click-to-inspect ticker drawer.
+- **Sector Influential Drivers** — Enhances the Sector Beta table with
+  expandable top-5 / top-10 constituent drivers (plus optional inline top-3
+  chips) ranked by **Return contribution (% pts)** or **Index weight (%)**, with
+  clickable ticker chips opening the ticker detail drawer.
+- **Plain-English Ratio Explanations & UI/UX Polish** — Adds expandable
+  plain-English summaries and *How to read it* guides for all 51 financial
+  ratios in the Fundamentals detail table, alongside responsive table, contrast,
+  and tooltip layout fixes across Fundamentals and Market Heatmap.
 
 ## Layout
 
@@ -175,7 +239,8 @@ change to an API model cannot silently desynchronise the UI.
 
 ## Deploy from this folder (Vercel CLI, no Git)
 
-Two Vercel projects share one database:
+Two Vercel projects share one database (either **Cloudflare R2** SQLite snapshots
+for `$0` egress, or Postgres, or both side-by-side via `VNOPT_DEFAULT_DB_BACKEND`):
 
 1. **API** — Root Directory **the repository root** (so `packages/core` and
    `packages/data` are included); the Vercel FastAPI preset loads the root
@@ -188,7 +253,12 @@ npm i -g vercel
 
 # API project — run from the repository root
 vercel link            # create/select the API project
-vercel env add DATABASE_URL production      # e.g. a Postgres URL (Neon/Supabase)
+vercel env add R2_ACCOUNT_ID production     # Cloudflare R2 account ID (for $0-egress SQLite snapshots)
+vercel env add R2_BUCKET production         # R2 bucket name (e.g. vnopt-db)
+vercel env add R2_ACCESS_KEY_ID production  # Scoped R2 Read-Only key ID
+vercel env add R2_SECRET_ACCESS_KEY production # Scoped R2 Read-Only secret
+vercel env add VNOPT_DEFAULT_DB_BACKEND production # cloudflare_r2 (optional if DATABASE_URL is unset)
+vercel env add DATABASE_URL production      # Optional Postgres URL (Neon/Supabase)
 vercel env add PROVIDER_ORDER production    # kbs,vci,dnse,tcbs,ssi_iboard
 vercel env add REFRESH_TOKEN production     # long random string
 vercel env add CRON_SECRET production       # same value as REFRESH_TOKEN
@@ -201,10 +271,9 @@ vercel env add API_URL production   # the API project URL from the step above
 vercel --prod
 ```
 
-### Live deployments (2026-11-22)
+### Live deployments
 
-- **API** — https://vn-portfolio-optimizer-re.vercel.app (FastAPI function, `sin1`,
-  bundles to ~73 MB)
+- **API** — https://vn-portfolio-optimizer-re.vercel.app (FastAPI function, `sin1`)
 - **Web** — https://vn-portfolio-web.vercel.app (Next.js, `sin1`)
 
 After deploying, run the reusable smoke test from the repository root. It reads
@@ -227,7 +296,10 @@ bundle size, the cron schedule and the full environment-variable table.
 
 | Variable | Where | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | API, migrations, jobs | SQLAlchemy URL (SQLite locally, Postgres in production). GitHub Actions reads it from the `DATABASE_URL` **secret**. |
+| `DATABASE_URL` | API, migrations, jobs | SQLAlchemy URL (SQLite locally, Postgres in production; optional once Cloudflare R2 is active). GitHub Actions reads it from the `DATABASE_URL` **secret**. |
+| `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | API, precompute job, `r2_snapshot` | Cloudflare R2 S3 credentials for zero-egress compressed SQLite snapshot storage (`manifest.json` + `.db.zst`). |
+| `VNOPT_DEFAULT_DB_BACKEND` | API | Default backend (`cloudflare_r2`, `postgres`, or `sqlite`) when multiple backends are configured. |
+| `R2_MANIFEST_KEY`, `R2_CACHE_DIR`, `R2_MANIFEST_TTL_SECONDS` | API, precompute job | Optional R2 snapshot manifest key (`manifest.json`), local cache dir (`/tmp/vnopt-r2`), and `ETag` poll TTL (`300` s). |
 | `PROVIDER_ORDER` | API | V1 failover order, default `kbs,vci,dnse,tcbs,ssi_iboard` (KBS first). |
 | `VNOPT_V2_*_ORDER` | API | V2 failover chains per data type (`ohlcv`, `constituents`, `sector_map`, `ratios`, ...); default `ssi_statistics` first (see `data/v2/config.py`). The precompute job wires its adapters explicitly, so it ignores these. |
 | `VNOPT_V2_*_RATE_LIMIT_PER_MINUTE` | API | Per-data-type request budget for the V2 failover runner (defaults 10-20/min). |
