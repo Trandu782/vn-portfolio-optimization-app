@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 
 import {
   tableBodyCellClass,
@@ -8,6 +8,7 @@ import {
   tableHeaderRowClass,
   tableRowHoverClass,
 } from "@/components/ui/Field";
+import { ChevronDownIcon, ChevronUpIcon } from "@/components/ui/Icons";
 import type { FundamentalsComparison, FundamentalsRatio } from "@/lib/api";
 import {
   classifyRatio,
@@ -24,6 +25,8 @@ import {
   verdictTone,
 } from "@/lib/fundamentals";
 
+import { getRatioDescription } from "@/lib/ratio-descriptions";
+
 import { InfoTip } from "./InfoTip";
 
 function directionHint(direction: string): string {
@@ -38,7 +41,17 @@ export function FundamentalsTable({
   comparison: FundamentalsComparison;
 }) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [expandedRatios, setExpandedRatios] = useState<Set<string>>(() => new Set());
   const ratios = useMemo(() => comparison.ratios ?? [], [comparison.ratios]);
+
+  function toggleRatio(key: string) {
+    setExpandedRatios((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
   const categories = useMemo(() => groupByCategory(ratios), [ratios]);
   const activeCategory =
     selectedCategory === "all" ||
@@ -155,6 +168,8 @@ export function FundamentalsTable({
                 count={group.ratios.length}
                 showHeader={activeCategory === "all"}
                 ratios={group.ratios}
+                expandedRatios={expandedRatios}
+                onToggleRatio={toggleRatio}
               />
             ))}
           </tbody>
@@ -169,11 +184,15 @@ function FragmentGroup({
   count,
   showHeader,
   ratios,
+  expandedRatios,
+  onToggleRatio,
 }: {
   categoryLabel: string;
   count: number;
   showHeader: boolean;
   ratios: FundamentalsRatio[];
+  expandedRatios: Set<string>;
+  onToggleRatio: (key: string) => void;
 }) {
   return (
     <>
@@ -201,46 +220,79 @@ function FragmentGroup({
           verdict === "neutral" && !ratio.not_meaningful && ratio.value !== null
             ? "text-fg"
             : TONE_TEXT_CLASS[tone];
+        const description = getRatioDescription(ratio.ratio);
+        const isExpanded = description !== null && expandedRatios.has(ratio.ratio);
+        const descRowId = `ratio-desc-${ratio.ratio}`;
         return (
-          <tr key={ratio.ratio} className={tableRowHoverClass}>
-            <td className={`${tableBodyCellClass} sticky left-0 bg-surface whitespace-nowrap`}>
-              <span className="font-medium text-fg">{ratio.label}</span>
-              <InfoTip text={directionHint(ratio.direction)} />
-            </td>
-            <td
-              className={`${tableBodyCellClass} text-right font-mono font-medium tabular-nums whitespace-nowrap ${valueTone}`}
-            >
-              {ratioDisplayValue(ratio)}
-            </td>
-            <td
-              className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
-            >
-              {formatRatioValue(peers?.median, ratio.is_percentage, 1, ratio.unit)}
-            </td>
-            <td
-              className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
-            >
-              {formatRatioValue(peers?.winsorized_mean, ratio.is_percentage, 1, ratio.unit)}
-            </td>
-            <td
-              className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
-            >
-              {formatPercentileRank(peers?.percentile_rank)}
-            </td>
-            <td
-              className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg`}
-            >
-              <span>{n}</span>
-              {thin && (
-                <span
-                  title={INSUFFICIENT_PEERS_LABEL}
-                  className={`ml-2 rounded-md px-2 py-0.5 text-xs ${TONE_CHIP_CLASS.warn}`}
-                >
-                  N &lt; 5
-                </span>
-              )}
-            </td>
-          </tr>
+          <Fragment key={ratio.ratio}>
+            <tr className={tableRowHoverClass}>
+              <td className={`${tableBodyCellClass} sticky left-0 bg-surface whitespace-nowrap`}>
+                {description ? (
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    aria-controls={descRowId}
+                    onClick={() => onToggleRatio(ratio.ratio)}
+                    className="inline-flex items-center gap-1.5 rounded-sm font-medium text-fg transition-colors duration-150 ease-unslop hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <span>{ratio.label}</span>
+                    {isExpanded ? (
+                      <ChevronUpIcon size={13} className="text-fg-muted" />
+                    ) : (
+                      <ChevronDownIcon size={13} className="text-fg-muted" />
+                    )}
+                  </button>
+                ) : (
+                  <span className="font-medium text-fg">{ratio.label}</span>
+                )}
+                <InfoTip text={directionHint(ratio.direction)} />
+              </td>
+              <td
+                className={`${tableBodyCellClass} text-right font-mono font-medium tabular-nums whitespace-nowrap ${valueTone}`}
+              >
+                {ratioDisplayValue(ratio)}
+              </td>
+              <td
+                className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+              >
+                {formatRatioValue(peers?.median, ratio.is_percentage, 1, ratio.unit)}
+              </td>
+              <td
+                className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+              >
+                {formatRatioValue(peers?.winsorized_mean, ratio.is_percentage, 1, ratio.unit)}
+              </td>
+              <td
+                className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg-secondary`}
+              >
+                {formatPercentileRank(peers?.percentile_rank)}
+              </td>
+              <td
+                className={`${tableBodyCellClass} text-right font-mono tabular-nums whitespace-nowrap text-fg`}
+              >
+                <span>{n}</span>
+                {thin && (
+                  <span
+                    title={INSUFFICIENT_PEERS_LABEL}
+                    className={`ml-2 rounded-md px-2 py-0.5 text-xs ${TONE_CHIP_CLASS.warn}`}
+                  >
+                    N &lt; 5
+                  </span>
+                )}
+              </td>
+            </tr>
+            {isExpanded && description && (
+              <tr id={descRowId} className="border-b border-hairline bg-raised/40">
+                <td colSpan={6} className="px-4 py-3 text-xs leading-5 text-fg-secondary">
+                  <p>{description.summary}</p>
+                  <p className="mt-1 text-fg-muted">
+                    <span className="font-medium text-fg">How to read it:</span>{" "}
+                    {description.howToRead}
+                  </p>
+                </td>
+              </tr>
+            )}
+          </Fragment>
         );
       })}
     </>

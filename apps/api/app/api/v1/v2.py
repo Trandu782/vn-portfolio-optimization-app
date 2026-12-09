@@ -16,6 +16,12 @@ from fastapi import APIRouter, HTTPException, Query, Response
 
 from core.validation import MarketDate, TickerSymbol
 from data.context import get_context
+from data.v2.analytics.heatmap import (
+    HeatmapTimeframe,
+    HeatmapUniverse,
+    MarketHeatmapPayload,
+    MarketHeatmapService,
+)
 from data.v2.analytics.index import WEIGHTING_EQUAL, WEIGHTING_MARKET_CAP
 from data.v2.analytics.liquidity import DEFAULT_PRESET_ID
 from data.v2.analytics.schemas import AnalyticsPayload
@@ -222,3 +228,35 @@ def get_fundamentals(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     response.headers["Cache-Control"] = _V2_CACHE_CONTROL
     return comparison
+
+
+@router.get("/v2/market-heatmap", response_model=MarketHeatmapPayload)
+def get_market_heatmap(
+    response: Response,
+    universe: Annotated[HeatmapUniverse, Query()] = "top100",
+    timeframe: Annotated[HeatmapTimeframe, Query()] = "1D",
+    custom_start: Annotated[MarketDate | None, Query()] = None,
+    custom_end: Annotated[MarketDate | None, Query()] = None,
+) -> MarketHeatmapPayload:
+    """Return a market-wide treemap heatmap payload for Top 100 Cap or VN30."""
+    if timeframe == "CUSTOM" and (custom_start is None or custom_end is None):
+        raise HTTPException(
+            status_code=422,
+            detail="CUSTOM timeframe requires both custom_start and custom_end",
+        )
+    if custom_start is not None and custom_end is not None and custom_start > custom_end:
+        raise HTTPException(
+            status_code=422,
+            detail="custom_start must not be after custom_end",
+        )
+    try:
+        payload = MarketHeatmapService(get_context().session_factory).build_cached(
+            universe=universe,
+            timeframe=timeframe,
+            custom_start=custom_start,
+            custom_end=custom_end,
+        )
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    response.headers["Cache-Control"] = _V2_CACHE_CONTROL
+    return payload

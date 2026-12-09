@@ -1415,6 +1415,58 @@
         "title": "ComparePortfolioBlock",
         "type": "object"
       },
+      "ConstituentInfluence": {
+        "description": "One constituent's weight, market cap and return contribution in a group index.",
+        "properties": {
+          "market_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Cap"
+          },
+          "period_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Return"
+          },
+          "return_contribution": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Contribution"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ticker",
+          "weight"
+        ],
+        "title": "ConstituentInfluence",
+        "type": "object"
+      },
       "ConstraintSelection": {
         "description": "One constraint to apply, with its parameters.",
         "properties": {
@@ -2396,6 +2448,13 @@
             "title": "Constituent Count",
             "type": "integer"
           },
+          "constituent_details": {
+            "items": {
+              "$ref": "#/components/schemas/ConstituentInfluence"
+            },
+            "title": "Constituent Details",
+            "type": "array"
+          },
           "constituents": {
             "items": {
               "type": "string"
@@ -2487,6 +2546,79 @@
           "version"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "HeatmapTickerItem": {
+        "description": "One ticker tile in the market-wide sector heatmap.",
+        "properties": {
+          "change_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Percent"
+          },
+          "close_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Price"
+          },
+          "exchange": {
+            "title": "Exchange",
+            "type": "string"
+          },
+          "market_cap": {
+            "title": "Market Cap",
+            "type": "number"
+          },
+          "sector": {
+            "title": "Sector",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume"
+          }
+        },
+        "required": [
+          "ticker",
+          "exchange",
+          "sector",
+          "market_cap"
+        ],
+        "title": "HeatmapTickerItem",
         "type": "object"
       },
       "Holding": {
@@ -2897,6 +3029,71 @@
           "data_as_of"
         ],
         "title": "LiquidityRecord",
+        "type": "object"
+      },
+      "MarketHeatmapPayload": {
+        "description": "Market-wide heatmap payload grouped client-side by ICB sector.",
+        "properties": {
+          "data_as_of": {
+            "format": "date",
+            "title": "Data As Of",
+            "type": "string"
+          },
+          "elapsed_ms": {
+            "default": 0.0,
+            "title": "Elapsed Ms",
+            "type": "number"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HeatmapTickerItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "served_from_cache": {
+            "default": false,
+            "title": "Served From Cache",
+            "type": "boolean"
+          },
+          "timeframe": {
+            "enum": [
+              "1D",
+              "1W",
+              "1M",
+              "YTD",
+              "CUSTOM"
+            ],
+            "title": "Timeframe",
+            "type": "string"
+          },
+          "universe": {
+            "enum": [
+              "top100",
+              "vn30"
+            ],
+            "title": "Universe",
+            "type": "string"
+          },
+          "window_end": {
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "date",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "universe",
+          "timeframe",
+          "data_as_of",
+          "window_start",
+          "window_end"
+        ],
+        "title": "MarketHeatmapPayload",
         "type": "object"
       },
       "MatrixResponse": {
@@ -8172,6 +8369,105 @@
           }
         },
         "summary": "Get Fundamentals",
+        "tags": [
+          "v2"
+        ]
+      }
+    },
+    "/api/v1/v2/market-heatmap": {
+      "get": {
+        "description": "Return a market-wide treemap heatmap payload for Top 100 Cap or VN30.",
+        "operationId": "get_market_heatmap_api_v1_v2_market_heatmap_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "universe",
+            "required": false,
+            "schema": {
+              "default": "top100",
+              "enum": [
+                "top100",
+                "vn30"
+              ],
+              "title": "Universe",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeframe",
+            "required": false,
+            "schema": {
+              "default": "1D",
+              "enum": [
+                "1D",
+                "1W",
+                "1M",
+                "YTD",
+                "CUSTOM"
+              ],
+              "title": "Timeframe",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "custom_start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Custom Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "custom_end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Custom End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketHeatmapPayload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Market Heatmap",
         "tags": [
           "v2"
         ]

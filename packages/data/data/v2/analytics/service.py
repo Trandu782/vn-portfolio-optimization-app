@@ -108,6 +108,7 @@ def _to_result(index: GroupIndex) -> GroupIndexResult:
         constituents=index.constituents,
         excluded=index.excluded,
         weights=index.weights,
+        constituent_details=index.constituent_details,
         cumulative_returns=index.cumulative_returns,
         warnings=index.warnings,
     )

@@ -9,6 +9,7 @@
 
 import type {
   SectorAnalytics,
+  SectorConstituentInfluence,
   SectorCorrelation,
   SectorDefaultExcluded,
   SectorGroupAnalytics,
@@ -41,6 +42,8 @@ export interface SectorRow {
   capOff: boolean;
   /** The engine's exact "cap off" warning text, for a tooltip (null when capped). */
   capOffReason: string | null;
+  /** Constituents with weights, market caps, and period return contributions. */
+  constituentDetails: SectorConstituentInfluence[];
 }
 
 /** The engine reports an infeasible single-stock cap with this warning prefix. */
@@ -68,7 +71,50 @@ export function toSectorRow(group: SectorGroupAnalytics): SectorRow {
     lowReliability: metrics.low_reliability,
     capOff: capReason !== null,
     capOffReason: capReason,
+    constituentDetails: index.constituent_details ?? [],
   };
+}
+
+export type InfluenceRankMode = "weight" | "impact";
+
+/**
+ * Rank a sector's constituents by target index weight (default) or absolute
+ * contribution to the sector's period return, capped at `limit`.
+ */
+export function rankInfluentialTickers(
+  items: readonly SectorConstituentInfluence[],
+  mode: InfluenceRankMode,
+  limit: number,
+): SectorConstituentInfluence[] {
+  if (limit <= 0 || items.length === 0) return [];
+  const sorted = [...items].sort((a, b) => {
+    if (mode === "impact") {
+      const impDiff =
+        Math.abs(b.return_contribution ?? 0) - Math.abs(a.return_contribution ?? 0);
+      if (impDiff !== 0) return impDiff;
+    }
+    const wDiff = b.weight - a.weight;
+    if (wDiff !== 0) return wDiff;
+    if (mode === "weight") {
+      const capDiff = (b.market_cap ?? 0) - (a.market_cap ?? 0);
+      if (capDiff !== 0) return capDiff;
+    }
+    return a.ticker.localeCompare(b.ticker);
+  });
+  return sorted.slice(0, limit);
+}
+
+/** Format a VND market cap concisely (e.g., "245.3T" or "8,420B"). */
+export function formatMarketCapTrillion(vnd: number | null | undefined): string {
+  if (vnd === null || vnd === undefined || !Number.isFinite(vnd) || vnd <= 0) {
+    return "\u2014";
+  }
+  const trillions = vnd / 1_000_000_000_000;
+  if (trillions >= 1) {
+    return `${trillions.toFixed(1)}T`;
+  }
+  const billions = vnd / 1_000_000_000;
+  return `${Math.round(billions).toLocaleString("en-US")}B`;
 }
 
 /** A row badge: "Too few stocks" for greyed sectors, "Low reliability" for short windows. */

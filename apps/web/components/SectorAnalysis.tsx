@@ -30,6 +30,8 @@ import {
 import { SectorBetaTable } from "./SectorBetaTable";
 import { SectorControls } from "./SectorControls";
 import { SectorExcludedPanel } from "./SectorExcludedPanel";
+import { TickerDetailDrawer } from "./TickerDetailDrawer";
+import { MarketHeatmap } from "./charts/MarketHeatmap";
 import { RelativeSectorChart, type RelativeSectorSeries } from "./charts/RelativeSectorChart";
 import { SectorCorrelationHeatmap } from "./charts/SectorCorrelationHeatmap";
 import { SectorScatter } from "./charts/SectorScatter";
@@ -52,6 +54,7 @@ export function SectorAnalysis() {
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showScatter, setShowScatter] = useState(false);
+  const [inspectedTicker, setInspectedTicker] = useState<string | null>(null);
 
   const {
     benchmark,
@@ -210,6 +213,11 @@ export function SectorAnalysis() {
         onTimeframe={(selection: SectorTimeframeSelection) => setSectorTimeframe(selection)}
       />
 
+      <MarketHeatmap
+        sectorWindow={data?.window ?? null}
+        onSelectTicker={setInspectedTicker}
+      />
+
       {viewState === "loading" && (
         <Card className="text-sm text-fg-muted">Loading sector analysis&hellip;</Card>
       )}
@@ -246,6 +254,7 @@ export function SectorAnalysis() {
             sortKey={sortKey}
             sortDirection={sortDirection}
             onSort={handleSort}
+            onSelectTicker={setInspectedTicker}
           />
 
           <div className="flex flex-wrap items-center gap-3">
@@ -331,6 +340,12 @@ export function SectorAnalysis() {
           </Card>
         </>
       )}
+
+      <TickerDetailDrawer
+        symbol={inspectedTicker}
+        onClose={() => setInspectedTicker(null)}
+        preset={preset}
+      />
     </section>
   );
 }

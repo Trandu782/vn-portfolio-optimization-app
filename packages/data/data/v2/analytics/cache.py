@@ -101,9 +101,12 @@ def cache_size() -> int:
 
 def clear_analytics_cache() -> None:
     """Drop every cached payload and universe snapshot (used by tests)."""
+    from data.v2.analytics.heatmap import clear_heatmap_cache
+
     with _cache_lock:
         _cache.clear()
         _latest_data_as_of.clear()
+    clear_heatmap_cache()
     clear_universe_cache()
 
 

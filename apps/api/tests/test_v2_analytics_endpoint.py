@@ -374,3 +374,50 @@ def test_freshness_and_options_emit_cache_control_headers(client: TestClient) ->
             opt_cc,
         )
 
+
+def test_analytics_includes_constituent_details(client: TestClient) -> None:
+    resp = client.get("/api/v1/v2/analytics", params={"timeframe": "YTD"})
+    assert resp.status_code == 200
+    body = resp.json()
+    for group in body["groups"]:
+        details = group["index"]["constituent_details"]
+        assert len(details) == group["index"]["constituent_count"]
+        assert abs(sum(item["weight"] for item in details) - 1.0) < 1e-6
+
+
+def test_market_heatmap_endpoint_and_validation(client: TestClient) -> None:
+    first = client.get(
+        "/api/v1/v2/market-heatmap", params={"universe": "top100", "timeframe": "1D"}
+    )
+    assert first.status_code == 200
+    assert "s-maxage=" in first.headers.get("cache-control", "")
+    body = first.json()
+    assert body["universe"] == "top100"
+    assert body["timeframe"] == "1D"
+    assert body["served_from_cache"] is False
+    assert len(body["items"]) == 6
+
+    second = client.get(
+        "/api/v1/v2/market-heatmap", params={"universe": "top100", "timeframe": "1D"}
+    )
+    assert second.status_code == 200
+    assert second.json()["served_from_cache"] is True
+
+    # CUSTOM validation errors map to 422.
+    missing_dates = client.get("/api/v1/v2/market-heatmap", params={"timeframe": "CUSTOM"})
+    assert missing_dates.status_code == 422
+
+    inverted = client.get(
+        "/api/v1/v2/market-heatmap",
+        params={"timeframe": "CUSTOM", "custom_start": "2024-05-10", "custom_end": "2024-05-01"},
+    )
+    assert inverted.status_code == 422
+
+    valid_custom = client.get(
+        "/api/v1/v2/market-heatmap",
+        params={"timeframe": "CUSTOM", "custom_start": "2024-02-01", "custom_end": "2024-04-01"},
+    )
+    assert valid_custom.status_code == 200
+    assert valid_custom.json()["timeframe"] == "CUSTOM"
+
+

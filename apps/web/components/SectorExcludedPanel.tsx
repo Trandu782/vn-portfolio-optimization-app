@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { ChevronDownIcon } from "@/components/ui/Icons";
 import type { SectorDefaultExcluded } from "@/lib/api";
 import { summarizeExcluded, toExcludedView } from "@/lib/sector-analysis";
 
@@ -13,9 +14,20 @@ function ExcludedGroup({
   tickers: SectorDefaultExcluded[];
 }) {
   return (
-    <div className="rounded-lg border border-hairline bg-raised/50 p-3 text-xs">
-      <p className="font-medium text-fg">{sector}</p>
-      <ul className="mt-2 space-y-2">
+    <details className="group rounded-lg border border-hairline bg-raised/50 text-xs">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2.5 font-medium text-fg transition-colors duration-150 ease-unslop hover:bg-raised/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-1.5">
+          <ChevronDownIcon
+            size={14}
+            className="text-fg-muted transition-transform duration-150 group-open:rotate-180"
+          />
+          <span>{sector}</span>
+        </span>
+        <Badge tone="neutral">
+          {tickers.length} {tickers.length === 1 ? "ticker" : "tickers"}
+        </Badge>
+      </summary>
+      <ul className="space-y-2 border-t border-hairline px-3 py-2.5">
         {tickers.map((item) => {
           const view = toExcludedView(item);
           return (
@@ -39,7 +51,7 @@ function ExcludedGroup({
           );
         })}
       </ul>
-    </div>
+    </details>
   );
 }
 
@@ -68,8 +80,8 @@ export function SectorExcludedPanel({
         <h2 className="text-base font-medium text-fg">Tickers excluded by default</h2>
         <p className="mt-1 text-xs text-fg-muted">
           A sector index drops a ticker only when a bad price move falls inside the analysis
-          window, so one bad series cannot distort a whole sector. These names are listed,
-          never hidden.
+          window, so one bad series cannot distort a whole sector. Click a sector to inspect its
+          excluded tickers.
         </p>
       </div>
 

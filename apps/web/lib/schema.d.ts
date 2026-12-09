@@ -702,6 +702,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/v2/market-heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Market Heatmap
+         * @description Return a market-wide treemap heatmap payload for Top 100 Cap or VN30.
+         */
+        get: operations["get_market_heatmap_api_v1_v2_market_heatmap_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/v2/sectors": {
         parameters: {
             query?: never;
@@ -1402,6 +1422,22 @@ export interface components {
             };
         };
         /**
+         * ConstituentInfluence
+         * @description One constituent's weight, market cap and return contribution in a group index.
+         */
+        ConstituentInfluence: {
+            /** Market Cap */
+            market_cap?: number | null;
+            /** Period Return */
+            period_return?: number | null;
+            /** Return Contribution */
+            return_contribution?: number | null;
+            /** Ticker */
+            ticker: string;
+            /** Weight */
+            weight: number;
+        };
+        /**
          * ConstraintSelection
          * @description One constraint to apply, with its parameters.
          */
@@ -1856,6 +1892,8 @@ export interface components {
         GroupIndexResult: {
             /** Constituent Count */
             constituent_count: number;
+            /** Constituent Details */
+            constituent_details?: components["schemas"]["ConstituentInfluence"][];
             /** Constituents */
             constituents?: string[];
             /** Cumulative Returns */
@@ -1894,6 +1932,28 @@ export interface components {
             status: string;
             /** Version */
             version: string;
+        };
+        /**
+         * HeatmapTickerItem
+         * @description One ticker tile in the market-wide sector heatmap.
+         */
+        HeatmapTickerItem: {
+            /** Change Percent */
+            change_percent?: number | null;
+            /** Close Price */
+            close_price?: number | null;
+            /** Exchange */
+            exchange: string;
+            /** Market Cap */
+            market_cap: number;
+            /** Sector */
+            sector: string;
+            /** Ticker */
+            ticker: string;
+            /** Value */
+            value?: number | null;
+            /** Volume */
+            volume?: number | null;
         };
         /**
          * Holding
@@ -2030,6 +2090,49 @@ export interface components {
              * @default 20
              */
             window: number;
+        };
+        /**
+         * MarketHeatmapPayload
+         * @description Market-wide heatmap payload grouped client-side by ICB sector.
+         */
+        MarketHeatmapPayload: {
+            /**
+             * Data As Of
+             * Format: date
+             */
+            data_as_of: string;
+            /**
+             * Elapsed Ms
+             * @default 0
+             */
+            elapsed_ms: number;
+            /** Items */
+            items?: components["schemas"]["HeatmapTickerItem"][];
+            /**
+             * Served From Cache
+             * @default false
+             */
+            served_from_cache: boolean;
+            /**
+             * Timeframe
+             * @enum {string}
+             */
+            timeframe: "1D" | "1W" | "1M" | "YTD" | "CUSTOM";
+            /**
+             * Universe
+             * @enum {string}
+             */
+            universe: "top100" | "vn30";
+            /**
+             * Window End
+             * Format: date
+             */
+            window_end: string;
+            /**
+             * Window Start
+             * Format: date
+             */
+            window_start: string;
         };
         /**
          * MatrixResponse
@@ -4574,6 +4677,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FundamentalsComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_market_heatmap_api_v1_v2_market_heatmap_get: {
+        parameters: {
+            query?: {
+                universe?: "top100" | "vn30";
+                timeframe?: "1D" | "1W" | "1M" | "YTD" | "CUSTOM";
+                custom_start?: string | null;
+                custom_end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketHeatmapPayload"];
                 };
             };
             /** @description Validation Error */

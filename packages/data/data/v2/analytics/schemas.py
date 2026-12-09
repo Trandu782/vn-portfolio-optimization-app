@@ -48,6 +48,18 @@ class Window(BaseModel):
     end: date
 
 
+class ConstituentInfluence(BaseModel):
+    """One constituent's weight, market cap and return contribution in a group index."""
+
+    model_config = ConfigDict(frozen=True)
+
+    ticker: str
+    weight: float
+    market_cap: float | None = None
+    period_return: float | None = None
+    return_contribution: float | None = None
+
+
 class GroupIndexResult(BaseModel):
     """A built group index: its constituents, target weights and cumulative path."""
 
@@ -59,6 +71,7 @@ class GroupIndexResult(BaseModel):
     constituents: list[str] = Field(default_factory=list)
     excluded: dict[str, str] = Field(default_factory=dict)
     weights: dict[str, float] = Field(default_factory=dict)
+    constituent_details: list[ConstituentInfluence] = Field(default_factory=list)
     cumulative_returns: list[ReturnPoint] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
@@ -183,6 +196,7 @@ __all__ = [
     "AdjustmentQualityFlag",
     "AnalyticsPayload",
     "BenchmarkMetrics",
+    "ConstituentInfluence",
     "CorrelationResult",
     "DefaultExcludedTicker",
     "GroupAnalytics",

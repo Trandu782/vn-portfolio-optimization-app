@@ -11,7 +11,9 @@ import {
   isRowGreyed,
   isRowSelectable,
   orderedHeatmap,
+  rankInfluentialTickers,
   relativeChartVisibility,
+  formatMarketCapTrillion,
   rowBadge,
   sectorColor,
   SECTOR_COLORS,
@@ -28,9 +30,9 @@ import {
 import type { SectorGroupAnalytics } from "./api";
 
 const ROWS: SectorRow[] = [
-  { name: "Banks", periodReturn: 10, excessReturn: 4, beta: 1.1, rSquared: 0.8, volatility: 20, constituentCount: 8, defaultExcludedCount: 1, status: "ok", lowReliability: false, capOff: false, capOffReason: null },
-  { name: "Technology", periodReturn: 18, excessReturn: 12, beta: 1.3, rSquared: 0.6, volatility: 30, constituentCount: 5, defaultExcludedCount: 0, status: "ok", lowReliability: true, capOff: false, capOffReason: null },
-  { name: "Utilities", periodReturn: null, excessReturn: null, beta: null, rSquared: null, volatility: null, constituentCount: 2, defaultExcludedCount: 0, status: "insufficient", lowReliability: true, capOff: false, capOffReason: null },
+  { name: "Banks", periodReturn: 10, excessReturn: 4, beta: 1.1, rSquared: 0.8, volatility: 20, constituentCount: 8, defaultExcludedCount: 1, status: "ok", lowReliability: false, capOff: false, capOffReason: null, constituentDetails: [] },
+  { name: "Technology", periodReturn: 18, excessReturn: 12, beta: 1.3, rSquared: 0.6, volatility: 30, constituentCount: 5, defaultExcludedCount: 0, status: "ok", lowReliability: true, capOff: false, capOffReason: null, constituentDetails: [] },
+  { name: "Utilities", periodReturn: null, excessReturn: null, beta: null, rSquared: null, volatility: null, constituentCount: 2, defaultExcludedCount: 0, status: "insufficient", lowReliability: true, capOff: false, capOffReason: null, constituentDetails: [] },
 ];
 
 test("sorting by beta descending orders ok rows and keeps insufficient last", () => {
@@ -288,5 +290,34 @@ test("toggleAllSelectableSectors selects all valid rows or clears when all are s
     [...toggleAllSelectableSectors(ROWS, new Set(["Banks", "Technology"]))],
     [],
   );
+});
+
+test("rankInfluentialTickers ranks by weight or absolute impact with tie-breaks and limit", () => {
+  const details = [
+    { ticker: "ACB", weight: 0.15, market_cap: 100e12, period_return: 4.0, return_contribution: 0.6 },
+    { ticker: "BID", weight: 0.15, market_cap: 200e12, period_return: -18.0, return_contribution: -2.7 },
+    { ticker: "VCB", weight: 0.25, market_cap: 500e12, period_return: 8.0, return_contribution: 2.0 },
+    { ticker: "CTG", weight: 0.10, market_cap: 120e12, period_return: 15.0, return_contribution: 1.5 },
+  ];
+
+  // Weight mode: VCB (0.25), then tie at 0.15 broken by market_cap desc (BID 200T > ACB 100T).
+  assert.deepEqual(
+    rankInfluentialTickers(details, "weight", 3).map((d) => d.ticker),
+    ["VCB", "BID", "ACB"],
+  );
+
+  // Impact mode: ranked by |return_contribution| desc (BID |-2.7| > VCB 2.0 > CTG 1.5 > ACB 0.6).
+  assert.deepEqual(
+    rankInfluentialTickers(details, "impact", 3).map((d) => d.ticker),
+    ["BID", "VCB", "CTG"],
+  );
+
+  assert.equal(rankInfluentialTickers(details, "weight", 2).length, 2);
+});
+
+test("formatMarketCapTrillion formats trillions, billions, and missing values", () => {
+  assert.equal(formatMarketCapTrillion(245.34e12), "245.3T");
+  assert.equal(formatMarketCapTrillion(842e9), "842B");
+  assert.equal(formatMarketCapTrillion(null), "\u2014");
 });
 

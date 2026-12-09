@@ -23,11 +23,12 @@ A group with fewer than ``min_constituents`` (default 3) after the rules returns
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from math import ceil
 from typing import Literal
 
+from data.v2.analytics.schemas import ConstituentInfluence
 from data.v2.precompute_schemas import ReturnPoint
 
 #: Default trailing-coverage floor for the 80%-of-trading-days rule.
@@ -66,6 +67,7 @@ class GroupIndex:
     daily_returns: dict[date, float]
     cumulative_returns: list[ReturnPoint]
     warnings: list[str]
+    constituent_details: list[ConstituentInfluence] = field(default_factory=list)
 
 
 def _proportional(scores: Mapping[str, float]) -> dict[str, float]:
@@ -274,21 +276,32 @@ def build_group_index(
     cumulative: list[ReturnPoint] = [ReturnPoint(date=window[0], value=0.0)]
     daily: dict[date, float] = {}
     level = 1.0
+    cum_factor: dict[str, float] = {item.ticker: 1.0 for item in eligible}
+    contrib: dict[str, float] = {item.ticker: 0.0 for item in eligible}
+    market_cap_by_ticker: dict[str, float | None] = {
+        item.ticker: item.market_cap for item in eligible
+    }
 
     for day in window[1:]:
         if day in rebalance_days:
             weights = dict(target)
         contributions = [
-            (weights[ticker], returns_by_ticker[ticker][day])
+            (ticker, weights[ticker], returns_by_ticker[ticker][day])
             for ticker in weights
             if day in returns_by_ticker[ticker]
         ]
-        available_weight = sum(weight for weight, _ in contributions)
+        available_weight = sum(weight for _, weight, _ in contributions)
         day_return = (
-            sum(weight * value for weight, value in contributions) / available_weight
+            sum(weight * value for _, weight, value in contributions) / available_weight
             if available_weight > 0
             else 0.0
         )
+        prev_level = level
+        if available_weight > 0:
+            for ticker, weight, value in contributions:
+                cum_factor[ticker] *= 1.0 + value
+                day_weight = weight / available_weight
+                contrib[ticker] += prev_level * day_weight * value * 100.0
         daily[day] = day_return
         level *= 1.0 + day_return
         cumulative.append(ReturnPoint(date=day, value=(level - 1.0) * 100.0))
@@ -304,6 +317,24 @@ def build_group_index(
         if total > 0:
             weights = {ticker: value / total for ticker, value in drifted.items()}
 
+    constituent_details = sorted(
+        (
+            ConstituentInfluence(
+                ticker=item.ticker,
+                weight=target[item.ticker],
+                market_cap=market_cap_by_ticker[item.ticker],
+                period_return=(cum_factor[item.ticker] - 1.0) * 100.0,
+                return_contribution=contrib[item.ticker],
+            )
+            for item in eligible
+        ),
+        key=lambda detail: (
+            -detail.weight,
+            -(detail.market_cap if detail.market_cap is not None else 0.0),
+            detail.ticker,
+        ),
+    )
+
     return GroupIndex(
         group=group,
         status="ok",
@@ -314,6 +345,7 @@ def build_group_index(
         daily_returns=daily,
         cumulative_returns=cumulative,
         warnings=weight_warnings,
+        constituent_details=constituent_details,
     )
 
 

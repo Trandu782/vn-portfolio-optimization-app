@@ -213,9 +213,14 @@ export type SectorAnalytics = Schemas["AnalyticsResponse"];
 export type SectorGroupAnalytics = Schemas["GroupAnalytics"];
 export type SectorBenchmarkMetrics = Schemas["BenchmarkMetrics"];
 export type SectorGroupIndex = Schemas["GroupIndexResult"];
+export type SectorConstituentInfluence = Schemas["ConstituentInfluence"];
 export type SectorCorrelation = Schemas["CorrelationResult"];
 export type SectorReturnPoint = Schemas["ReturnPoint"];
 export type SectorDefaultExcluded = Schemas["DefaultExcludedTicker"];
+export type MarketHeatmapPayload = Schemas["MarketHeatmapPayload"];
+export type HeatmapTickerItem = Schemas["HeatmapTickerItem"];
+export type HeatmapUniverse = MarketHeatmapPayload["universe"];
+export type HeatmapTimeframe = MarketHeatmapPayload["timeframe"];
 
 export interface V2UniverseQuery {
   preset?: string;
@@ -294,6 +299,42 @@ export async function fetchSectorAnalytics(
     throw new Error(detail);
   }
   return (await response.json()) as SectorAnalytics;
+}
+
+export interface MarketHeatmapQuery {
+  universe?: HeatmapUniverse;
+  timeframe?: HeatmapTimeframe;
+  custom_start?: string;
+  custom_end?: string;
+}
+
+/** Fetch the market-wide treemap heatmap payload (Top 100 Cap or VN30). */
+export async function fetchMarketHeatmap(
+  query: MarketHeatmapQuery = {},
+  signal?: AbortSignal,
+): Promise<MarketHeatmapPayload> {
+  const params = new URLSearchParams();
+  if (query.universe) params.set("universe", query.universe);
+  if (query.timeframe) params.set("timeframe", query.timeframe);
+  if (query.custom_start) params.set("custom_start", query.custom_start);
+  if (query.custom_end) params.set("custom_end", query.custom_end);
+  const suffix = params.toString() ? `?${params.toString()}` : "";
+  const response = await fetch(`/api/v1/v2/market-heatmap${suffix}`, {
+    ...dbBackendFetchInit(),
+    signal,
+    headers: { "Content-Type": "application/json", ...dbBackendHeaders() },
+  });
+  if (!response.ok) {
+    let detail = `API responded with ${response.status}`;
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // keep the generic message
+    }
+    throw new Error(detail);
+  }
+  return (await response.json()) as MarketHeatmapPayload;
 }
 
 // -- Fundamentals (V2b) -----------------------------------------------------

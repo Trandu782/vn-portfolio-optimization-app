@@ -240,3 +240,90 @@ def test_market_cap_target_weights_apply_a_feasible_cap_and_sum_to_one() -> None
     assert weights["S0"] == 0.15
     assert weights["S0"] > weights["S9"]
 
+
+def test_constituent_details_track_weights_returns_and_contributions_market_cap() -> None:
+    days = _weekdays(date(2024, 1, 2), 10)
+    returns_a = {days[0]: 0.0, **dict.fromkeys(days[1:], 0.02)}
+    returns_b = {days[0]: 0.0, **dict.fromkeys(days[1:], -0.01)}
+    returns_c = {days[0]: 0.0, **dict.fromkeys(days[1:], 0.005)}
+    index = build_group_index(
+        "Banks",
+        [
+            GroupConstituent("A", returns_a, 500.0),
+            GroupConstituent("B", returns_b, 300.0),
+            GroupConstituent("C", returns_c, 200.0),
+        ],
+        trading_days=frozenset(days),
+        start=days[0],
+        end=days[-1],
+        weighting=WEIGHTING_MARKET_CAP,
+        single_stock_cap=None,
+    )
+    assert index.status == "ok"
+    assert [detail.ticker for detail in index.constituent_details] == ["A", "B", "C"]
+    by_ticker = {detail.ticker: detail for detail in index.constituent_details}
+    assert abs(by_ticker["A"].weight - 0.5) < 1e-12
+    assert abs(by_ticker["B"].weight - 0.3) < 1e-12
+    assert abs(by_ticker["C"].weight - 0.2) < 1e-12
+    expected_a = ((1.02**9) - 1.0) * 100.0
+    assert abs((by_ticker["A"].period_return or 0.0) - expected_a) < 1e-9
+    total_contrib = sum(detail.return_contribution or 0.0 for detail in index.constituent_details)
+    sector_return = index.cumulative_returns[-1].value
+    assert abs(total_contrib - sector_return) < 1e-9
+
+
+def test_constituent_details_equal_weight_and_single_stock_cap_and_insufficient() -> None:
+    days = _weekdays(date(2024, 1, 2), 6)
+    r_up = {days[0]: 0.0, **dict.fromkeys(days[1:], 0.03)}
+    r_flat = {days[0]: 0.0, **dict.fromkeys(days[1:], 0.0)}
+
+    eq_index = build_group_index(
+        "Tech",
+        [
+            GroupConstituent("T1", r_up, 900.0),
+            GroupConstituent("T2", r_flat, 200.0),
+            GroupConstituent("T3", r_flat, 100.0),
+        ],
+        trading_days=frozenset(days),
+        start=days[0],
+        end=days[-1],
+        weighting=WEIGHTING_EQUAL,
+        single_stock_cap=None,
+    )
+    assert all(abs(detail.weight - 1.0 / 3.0) < 1e-12 for detail in eq_index.constituent_details)
+    assert abs(
+        sum(detail.return_contribution or 0.0 for detail in eq_index.constituent_details)
+        - eq_index.cumulative_returns[-1].value
+    ) < 1e-9
+
+    # 8 stocks with 15% cap
+    capped_constituents = [
+        GroupConstituent(f"S{i}", r_up if i == 0 else r_flat, float(1000 - i * 100))
+        for i in range(8)
+    ]
+    cap_index = build_group_index(
+        "CapTest",
+        capped_constituents,
+        trading_days=frozenset(days),
+        start=days[0],
+        end=days[-1],
+        weighting=WEIGHTING_MARKET_CAP,
+        single_stock_cap=0.15,
+    )
+    assert max(detail.weight for detail in cap_index.constituent_details) <= 0.15 + 1e-12
+    assert abs(
+        sum(detail.return_contribution or 0.0 for detail in cap_index.constituent_details)
+        - cap_index.cumulative_returns[-1].value
+    ) < 1e-9
+
+    insufficient = build_group_index(
+        "Thin",
+        [GroupConstituent("X", r_up, 100.0)],
+        trading_days=frozenset(days),
+        start=days[0],
+        end=days[-1],
+    )
+    assert insufficient.status == "insufficient"
+    assert insufficient.constituent_details == []
+
+
