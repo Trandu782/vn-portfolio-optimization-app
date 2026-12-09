@@ -6,6 +6,27 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### v3.0.4
+
+- **Market Heatmap Treemap**:
+  - Added `packages/data/data/v2/analytics/heatmap.py` (`MarketHeatmapService`, `MarketHeatmapPayload`, `HeatmapTickerItem`) and `GET /api/v1/v2/market-heatmap` in `apps/api/app/api/v1/v2.py` (with `universe` `top100` / `vn30` and `timeframe` `1D` / `1W` / `1M` / `YTD` / `CUSTOM`, backed by `data_as_of`-keyed caching in `packages/data/data/v2/analytics/cache.py`), plus regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts` and added `fetchMarketHeatmap` in `apps/web/lib/api.ts`.
+  - Added squarified treemap layout/color helpers (`apps/web/lib/market-heatmap.ts`) and `apps/web/components/charts/MarketHeatmap.tsx` mounted on `/sector` (`SectorAnalysis.tsx`), grouping tiles by ICB sector with market-cap sizing, timeframe pills (`1D`, `1W`, `1M`, `YTD`, `Sector window`), and click-to-inspect `TickerDetailDrawer`. Covered by `packages/data/tests/test_v2_heatmap.py`, `apps/api/tests/test_v2_analytics_endpoint.py`, and `apps/web/lib/market-heatmap.test.ts`.
+- **Sector Influential Constituent Drivers**:
+  - Added `ConstituentInfluence` (`ticker`, `weight`, `market_cap`, `period_return`, `return_contribution`) and `GroupIndex.constituent_details` in `packages/data/data/v2/analytics/schemas.py` and `packages/data/data/v2/analytics/index.py` (accumulating daily drifted return contributions in percentage points).
+  - Updated `apps/web/components/SectorBetaTable.tsx` and `apps/web/lib/sector-analysis.ts` (`rankInfluentialTickers`, `formatMarketCapTrillion`) with expandable top-5 / top-10 constituent drivers per sector, optional inline top-3 chips, a **Return contribution (% pts)** vs **Index weight (%)** rank toggle, and clickable ticker chips opening `TickerDetailDrawer`. Covered by `packages/data/tests/test_v2_analytics_index.py` and `apps/web/lib/sector-analysis.test.ts`.
+- **Plain-English Financial Ratio Explanations & UI/UX Fixes**:
+  - Added `RATIO_DESCRIPTIONS` / `getRatioDescription` in `apps/web/lib/ratio-descriptions.ts` (covered by `apps/web/lib/ratio-descriptions.test.ts`) covering all 51 financial ratios, and expandable description rows (*summary* + *How to read it*) in `apps/web/components/FundamentalsTable.tsx`.
+  - Refined Fundamentals, Market Heatmap, and chart UI/UX in `apps/web/app/globals.css`, `apps/web/tailwind.config.ts`, `apps/web/components/FundamentalsDetail.tsx`, `FundamentalsPanel.tsx`, `FundamentalsScorecard.tsx`, `FundamentalsTable.tsx`, `TickerDetailDrawer.tsx`, `MarketHeatmap.tsx`, `RatioBoxPlot.tsx`, `TooltipBox.tsx`, and `apps/web/lib/chart-theme.ts` (tooltip measurements/contrast, sticky column styling, responsive table/drawer spacing, and heatmap layout edge cases).
+
+### v3.0.3
+
+- **Expanded Financial Ratio Taxonomy (51 Ratios)**:
+  - Expanded `GENERAL_RATIOS`, `BANK_RATIOS`, `SECURITIES_RATIOS`, and `INSURANCE_RATIOS` in `packages/data/data/v2/ratios.py` (alongside `ratio_quality.py`, `fundamentals.py`, `tcbs_import.py`, and `apps/web/lib/fundamentals.ts`) to 51 distinct ratios across Valuation, Profitability, Growth, Solvency, Liquidity, Efficiency, and Asset Quality (adding `evToEbitda`, `dividendYield`, `eps`, `bvps`, growth metrics, bank `nim` / `cir` / `ldr` / `npl` / `provisionCoverage`, and more). Regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`.
+- **Fundamentals Category Filter Tabs & Table Refinements**:
+  - Added category filter tabs (`All` + per-category) and updated table/scorecard/box-plot formatting in `apps/web/components/FundamentalsTable.tsx`, `FundamentalsScorecard.tsx`, `FundamentalsDetail.tsx`, `FundamentalsPanel.tsx`, and `RatioBoxPlot.tsx`.
+- **TCBS-Only Ratio Preservation on Precompute Refresh**:
+  - Updated `V2PrecomputeService._sync_ratios` in `packages/data/data/v2/precompute.py` to merge existing cached `RatioRecord` values when an incremental SSI `finance-indicator` refresh returns `None` for TCBS-only keys, and to pass `existing_ratios_cache` to downstream `sector_statistics` / `ratio_quality` steps (covered by `packages/data/tests/test_v2_precompute.py`).
+
 ### v3.0.2
 
 - **Portfolio Trading-History Templates & Auto-Detected CSV/XLSX Import**:
@@ -16,12 +37,24 @@ project follows [Semantic Versioning](https://semver.org/).
   - Added pure comparison helper `core.risk.compare_stocks.compute_stock_comparisons` in `packages/core/core/risk/compare_stocks.py` computing per-stock growth, excess return, volatility, Sharpe, beta, and an equal-weight basket.
   - Added `POST /api/v1/universe/compare` in `apps/api/app/api/v1/universe.py` (rate-limited in `apps/api/app/security.py`), regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`, and added `compareUniverseStocks` in `apps/web/lib/api.ts`.
   - Added pure helpers (`apps/web/lib/stock-compare.ts`) and collapsible `StockBenchmarkPanel.tsx` inside Step 1 of `OptimizeBuilder.tsx` (collapsed by default, debounced 300 ms with `AbortController`, Top-8 default line cap, sortable metrics table with `Details` and `Remove` actions, and bidirectional benchmark/timeframe sync).
+- **Annual & Quarterly Fundamentals with TCBS Backfill (pre-v3.0.2)**:
+  - Enabled `Annual` (`annual`) and `Quarterly` (`quarter`) periods alongside `TTM` (`ttm`) in `packages/data/data/v2/fundamentals.py`, `store.py`, `apps/api/app/api/v1/v2.py` (`GET /api/v1/v2/fundamentals/{symbol}`), and `apps/web/components/FundamentalsDetail.tsx` (`apps/web/lib/fundamentals.ts`).
+  - Added TCBS ratio importer (`packages/data/data/v2/tcbs_import.py`) and CLI backfill script `scripts/import_tcbs_ratios.py` (covered by `test_v2_tcbs_import.py` and `test_v2_fundamentals.py`).
+- **Cloudflare R2 SQLite Snapshot Backend & Multi-Backend Switcher (pre-v3.0.2)**:
+  - Added Cloudflare R2 SigV4 client and streaming `.db.zst` snapshot manager (`packages/data/data/db/r2_client.py`, `r2_snapshot.py`, `packages/data/data/settings.py`) with 5-minute conditional `ETag` polling of `manifest.json` into `/tmp/vnopt-r2`, plus `scripts/r2_snapshot.py` (`export-from-pg`, `push`, `list`, `rollback`) and soft-budget R2 precompute updates in `.github/workflows/precompute_v2.yml`.
+  - Added lazy `DataContextRegistry` with read-only guards and isolated cache namespaces (`packages/data/data/context.py`), `DatabaseBackendMiddleware` (`apps/api/app/backend_middleware.py`, `X-Database-Backend` header), and `GET /api/v1/data/backends` (`apps/api/app/api/v1/data.py`), plus browser-scoped switching and diagnostics in `apps/web/lib/db-backend.ts`, `DataFreshnessBadge.tsx`, and `apps/web/app/settings/page.tsx`.
+  - Pinned `fastapi<0.142` (`apps/api/pyproject.toml`, `pyproject.toml`) to avoid Vercel vendored `opentelemetry` conflicts, fixed `alembic upgrade head` working directory in `.github/workflows/precompute_v2.yml`, and documented Cloudflare R2 setup and Supabase cutover in `docs/DEPLOYMENT.md`.
+
+### v3.0.1
 
 - **Flexible Portfolio Stress-Test Resampling (Block Bootstrap)**:
   - Added per-symbol finite history validation (`MIN_BOOTSTRAP_OBSERVATIONS = 30`) and partial-history warnings in `core.backtest.block_bootstrap.run_block_bootstrap`.
   - Added `portfolio_label` and negative/empty `target_weights` validation to `POST /api/v1/backtest` (`BacktestRequest` / `BootstrapResponse`), and regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`.
   - Bumped `APP_STORAGE_SCHEMA_VERSION` to `5` in `apps/web/lib/app-store.ts` (migrating v1–v4 stores) to persist `stressTestPortfolio` across `/risk` and `/optimize`.
   - Added `CustomWeightsEditor`, `StressTestSection` (mounted unconditionally on `/risk` under `RiskCalculator`), and a **Frontier Mix** vs **Custom Portfolio** toggle in `BacktestSection` on `/optimize`, with `±0.5%` weight-sum tolerance, one-click normalization, CSV import, and presets (Current Portfolio, Saved Portfolios, Optimized/Frontier Mix, Equal Split).
+
+### v3.0.0
+
 - **Out-of-Sample Backtesting (Beta, Optimize Tab — All V2 Universe)**:
   - Removed the `VN100`-only gate in `POST /api/v1/backtest` and `BacktestSection.tsx` (eliminating the mount-time `/api/v1/v2/universe?index=VN100` fetch); backtesting now supports any known HOSE, HNX, or UPCoM stock from the V2 universe, with sub-window zero-variance exclusion in `core.backtest._sim.solve_strategy_weights`.
   - Updated `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, and `.clinerules/01-project-rules.md` to authorize `core.backtest` (pure `numpy`, `pandas`, `scipy`, `pydantic`).
