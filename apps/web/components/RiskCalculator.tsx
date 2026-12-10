@@ -70,6 +70,11 @@ const PLAIN_HELP: Record<string, string> = {
   correlation_matrix: "How much the stocks move together. Lower spreads the risk.",
 };
 
+/** True when at least one weight is a finite, strictly positive number. */
+function hasPositiveWeight(weights: Record<string, number>): boolean {
+  return Object.values(weights).some((w) => Number.isFinite(w) && w > 0);
+}
+
 export function RiskCalculator() {
   const { selection } = useUniverse();
   const { evaluation } = usePortfolio();
@@ -143,12 +148,15 @@ export function RiskCalculator() {
 
   const metricOptions = options?.metrics ?? [];
   const selectedIds = metricOptions.filter((metric) => selected[metric.id]).map((m) => m.id);
+  // Wishlist-only portfolios (every weight zero) have nothing to measure, so they
+  // are sent as null. Non-overlapping tickers are still sent: the API omits the
+  // block and explains why in its warnings.
   const currentWeights = useMemo<Record<string, number> | null>(() => {
-    if (!evaluation || Object.keys(evaluation.weights).length === 0) return null;
+    if (!evaluation || !hasPositiveWeight(evaluation.weights)) return null;
     return evaluation.weights;
   }, [evaluation]);
   const optimizedWeights = useMemo<Record<string, number> | null>(() => {
-    if (!optimized || Object.keys(optimized.weights).length === 0) return null;
+    if (!optimized || !hasPositiveWeight(optimized.weights)) return null;
     return optimized.weights;
   }, [optimized]);
 

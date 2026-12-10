@@ -10,8 +10,11 @@
 
 import type { components } from "./schema";
 
+import { readApiErrorDetail } from "./api-error";
 import { dbBackendFetchInit, dbBackendHeaders } from "./db-backend";
 import { getActiveSettings } from "./user-settings";
+
+export { extractApiErrorDetail } from "./api-error";
 
 type Schemas = components["schemas"];
 
@@ -34,7 +37,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!response.ok) {
-    throw new Error(`API responded with ${response.status}`);
+    throw new Error(await readApiErrorDetail(response));
   }
   return (await response.json()) as T;
 }
@@ -289,14 +292,7 @@ export async function fetchSectorAnalytics(
     headers: { "Content-Type": "application/json", ...dbBackendHeaders() },
   });
   if (!response.ok) {
-    let detail = `API responded with ${response.status}`;
-    try {
-      const body = (await response.json()) as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // keep the generic message
-    }
-    throw new Error(detail);
+    throw new Error(await readApiErrorDetail(response));
   }
   return (await response.json()) as SectorAnalytics;
 }
@@ -325,14 +321,7 @@ export async function fetchMarketHeatmap(
     headers: { "Content-Type": "application/json", ...dbBackendHeaders() },
   });
   if (!response.ok) {
-    let detail = `API responded with ${response.status}`;
-    try {
-      const body = (await response.json()) as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // keep the generic message
-    }
-    throw new Error(detail);
+    throw new Error(await readApiErrorDetail(response));
   }
   return (await response.json()) as MarketHeatmapPayload;
 }
@@ -388,14 +377,7 @@ export async function fetchFundamentals(
     },
   );
   if (!response.ok) {
-    let detail = `API responded with ${response.status}`;
-    try {
-      const body = (await response.json()) as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // keep the generic message
-    }
-    throw new FundamentalsRequestError(detail, response.status);
+    throw new FundamentalsRequestError(await readApiErrorDetail(response), response.status);
   }
   return (await response.json()) as FundamentalsComparison;
 }

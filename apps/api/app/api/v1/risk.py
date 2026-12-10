@@ -423,13 +423,36 @@ def compare_risk(
             performance=_performance(report.performance),
         )
 
+    in_universe = set(universe.symbols)
+    omitted: set[str] = set()
+    warnings = [f"{item.code} dropped: {item.reason}" for item in universe.dropped]
+    warnings.extend(_stale_warnings(universe))
+
+    def _optional_block(
+        label: str, weights: dict[str, float] | None
+    ) -> ComparePortfolioBlock | None:
+        """Compute a block, or omit it when it has no positive in-universe weight.
+
+        Negative in-universe weights still reach ``compute_risk`` so they raise
+        (and map to 422); a portfolio that simply has nothing to measure on this
+        universe is dropped with a warning instead of failing the comparison.
+        """
+        if not weights:
+            return None
+        relevant = [weights[code] for code in weights if code in in_universe]
+        has_negative = any(value < 0.0 for value in relevant)
+        if not has_negative and not any(value > 0.0 for value in relevant):
+            omitted.add(label)
+            warnings.append(
+                f"{label} portfolio omitted: none of its holdings have non-zero "
+                "weight in the analysed universe"
+            )
+            return None
+        return _block(weights)
+
     try:
-        current = (
-            _block(request.current_weights) if request.current_weights else None
-        )
-        optimized = (
-            _block(request.optimized_weights) if request.optimized_weights else None
-        )
+        current = _optional_block("current", request.current_weights)
+        optimized = _optional_block("optimized", request.optimized_weights)
         equal_weights = {
             code: 1.0 / len(universe.symbols) for code in universe.symbols
         }
@@ -451,16 +474,15 @@ def compare_risk(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    known = set(universe.symbols)
-    warnings = [f"{item.code} dropped: {item.reason}" for item in universe.dropped]
-    warnings.extend(_stale_warnings(universe))
     for label, weights in (
         ("current", request.current_weights),
         ("optimized", request.optimized_weights),
     ):
-        if not weights:
+        if not weights or label in omitted:
             continue
-        ignored = sorted(code for code in weights if code.strip().upper() not in known)
+        ignored = sorted(
+            code for code in weights if code.strip().upper() not in in_universe
+        )
         warnings.extend(
             f"weight ignored for {code}: not in the {label} universe"
             for code in ignored

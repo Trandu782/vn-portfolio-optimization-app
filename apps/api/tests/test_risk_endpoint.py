@@ -10,6 +10,7 @@ import math
 from collections.abc import Iterator
 from datetime import date, timedelta
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -355,6 +356,85 @@ def test_compare_unknown_benchmark_is_422(client: TestClient) -> None:
             "benchmark": "NOTREAL",
         },
     )
+    assert response.status_code == 422
+
+
+def _compare(client: TestClient, **overrides: object) -> httpx.Response:
+    body: dict[str, object] = {
+        "symbols": ["AAA", "BBB"],
+        "start": START.isoformat(),
+        "end": END.isoformat(),
+        "benchmark": "VNINDEX",
+    }
+    body.update(overrides)
+    return client.post("/api/v1/risk/compare", json=body)
+
+
+def test_compare_omits_disjoint_current_portfolio_with_warning(
+    client: TestClient,
+) -> None:
+    response = _compare(
+        client,
+        current_weights={"ZZZ": 1.0},
+        optimized_weights={"AAA": 0.5, "BBB": 0.5},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["current"] is None
+    assert body["optimized"] is not None
+    assert body["equal_weight"] is not None
+    assert body["benchmark_portfolio"] is not None
+    warnings = body["warnings"]
+    assert any("current portfolio omitted" in warning for warning in warnings)
+    assert not any("weight ignored" in warning for warning in warnings)
+
+
+def test_compare_omits_all_zero_current_weights_with_warning(
+    client: TestClient,
+) -> None:
+    response = _compare(client, current_weights={"AAA": 0.0, "BBB": 0.0})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["current"] is None
+    assert any("current portfolio omitted" in warning for warning in body["warnings"])
+
+
+def test_compare_omits_disjoint_optimized_portfolio_with_warning(
+    client: TestClient,
+) -> None:
+    response = _compare(client, optimized_weights={"ZZZ": 1.0})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["optimized"] is None
+    assert body["equal_weight"] is not None
+    assert any(
+        "optimized portfolio omitted" in warning for warning in body["warnings"]
+    )
+
+
+def test_compare_keeps_ignored_warnings_for_partially_overlapping_portfolio(
+    client: TestClient,
+) -> None:
+    response = _compare(client, current_weights={"AAA": 1.0, "ZZZ": 0.5})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["current"] is not None
+    assert any("weight ignored for ZZZ" in warning for warning in body["warnings"])
+
+
+@pytest.mark.parametrize(
+    "weights", [{"AAA": -0.5, "BBB": 0.5}, {"AAA": -0.5}]
+)
+def test_compare_negative_weight_is_still_422(
+    client: TestClient, weights: dict[str, float]
+) -> None:
+    response = _compare(client, current_weights=weights)
+    assert response.status_code == 422
+    assert "negative" in response.json()["detail"]
+
+
+def test_single_risk_without_positive_weight_is_still_422(client: TestClient) -> None:
+    response = client.post("/api/v1/risk", json=_payload(weights={"ZZZ": 1.0}))
     assert response.status_code == 422
 
 
