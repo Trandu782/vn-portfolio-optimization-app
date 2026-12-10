@@ -25,7 +25,9 @@ import {
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from "@/components/ui/Icons";
 import {
   compareUniverseStocks,
+  fetchPriceRanges,
   type BenchmarkOption,
+  type PriceRangeResponse,
   type UniverseCompareResponse,
 } from "@/lib/api";
 import { useAppStore } from "@/lib/app-store-context";
@@ -48,6 +50,8 @@ import {
   stockSeriesColor,
   type CompareSortKey,
 } from "@/lib/stock-compare";
+
+import { PriceRangeTable } from "./PriceRangeTable";
 import {
   TIMEFRAME_PRESETS,
   resolveTimeframe,
@@ -150,6 +154,9 @@ export function StockBenchmarkPanel({
   const [data, setData] = useState<UniverseCompareResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [rangeData, setRangeData] = useState<PriceRangeResponse | null>(null);
+  const [rangeLoading, setRangeLoading] = useState(false);
+  const [rangeError, setRangeError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<CompareSortKey>("excess_return");
@@ -225,6 +232,50 @@ export function StockBenchmarkPanel({
     windowError,
     dbBackend,
   ]);
+
+  useEffect(() => {
+    if (!expanded) {
+      return;
+    }
+    if (symbolsToCompare.length === 0) {
+      setRangeData(null);
+      setRangeError(null);
+      setRangeLoading(false);
+      return;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    setRangeLoading(true);
+    setRangeError(null);
+
+    const timer = setTimeout(() => {
+      fetchPriceRanges(symbolsToCompare, controller.signal)
+        .then((response) => {
+          if (!active || controller.signal.aborted) return;
+          setRangeData(response);
+          setRangeError(null);
+        })
+        .catch((err: unknown) => {
+          if (!active || controller.signal.aborted) return;
+          if (err instanceof Error && err.name === "AbortError") return;
+          setRangeError(
+            err instanceof Error ? err.message : "Failed to load price ranges.",
+          );
+        })
+        .finally(() => {
+          if (active && !controller.signal.aborted) {
+            setRangeLoading(false);
+          }
+        });
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [expanded, symbolsKey, symbolsToCompare, dbBackend]);
 
   const keptSymbols = useMemo(
     () => (data ? data.stocks.map((stock) => stock.symbol) : []),
@@ -695,6 +746,16 @@ export function StockBenchmarkPanel({
               )}
             </div>
           ) : null}
+
+          {selected.length > 0 && (
+            <PriceRangeTable
+              data={rangeData}
+              loading={rangeLoading}
+              error={rangeError}
+              onOpenDetail={onOpenDetail}
+              onRemoveSymbol={onRemoveSymbol}
+            />
+          )}
         </div>
       )}
     </div>

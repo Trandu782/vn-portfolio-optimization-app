@@ -224,6 +224,11 @@ export type MarketHeatmapPayload = Schemas["MarketHeatmapPayload"];
 export type HeatmapTickerItem = Schemas["HeatmapTickerItem"];
 export type HeatmapUniverse = MarketHeatmapPayload["universe"];
 export type HeatmapTimeframe = MarketHeatmapPayload["timeframe"];
+export type PriceRangeWindow = Schemas["PriceRangeWindow"];
+export type TickerPriceRange = Schemas["TickerPriceRange"];
+export type PriceRangeResponse = Schemas["PriceRangeResponse"];
+export type PriceRangeWindowKey = "1d" | "1w" | "1m" | "1y";
+export type PriceStatus = NonNullable<TickerPriceRange["price_status"]>;
 
 export interface V2UniverseQuery {
   preset?: string;
@@ -249,6 +254,17 @@ export function fetchV2Universe(query: V2UniverseQuery = {}): Promise<V2Universe
 export function fetchV2Sectors(preset?: string): Promise<V2SectorsResponse> {
   const query = preset ? `?preset=${encodeURIComponent(preset)}` : "";
   return request<V2SectorsResponse>(`/api/v1/v2/sectors${query}`);
+}
+
+export function fetchPriceRanges(
+  symbols: string[],
+  signal?: AbortSignal,
+): Promise<PriceRangeResponse> {
+  return request<PriceRangeResponse>("/api/v1/v2/price-range", {
+    method: "POST",
+    signal,
+    body: JSON.stringify({ symbols }),
+  });
 }
 
 // -- Sector Analysis --------------------------------------------------------
@@ -380,6 +396,47 @@ export async function fetchFundamentals(
     throw new FundamentalsRequestError(await readApiErrorDetail(response), response.status);
   }
   return (await response.json()) as FundamentalsComparison;
+}
+
+export type FinancialStatementsResponse = Schemas["FinancialStatementsResponse"];
+export type StatementType = FinancialStatementsResponse["statement_type"];
+export type StatementPeriodType = FinancialStatementsResponse["period_type"];
+export type StatementTemplateGroup = FinancialStatementsResponse["template_group"];
+export type StatementLineItemSpec = Schemas["StatementLineItemSpec"];
+export type StatementPeriodColumn = Schemas["StatementPeriodColumn"];
+
+export interface FinancialStatementsQuery {
+  statement_type?: StatementType;
+  period_type?: StatementPeriodType;
+  limit?: number;
+}
+
+/**
+ * Fetch a ticker's annual or quarterly financial statement table + backend template.
+ * A 404 means the ticker has no stored financial statements yet.
+ */
+export async function fetchFinancialStatements(
+  symbol: string,
+  query: FinancialStatementsQuery = {},
+  signal?: AbortSignal,
+): Promise<FinancialStatementsResponse> {
+  const params = new URLSearchParams();
+  if (query.statement_type) params.set("statement_type", query.statement_type);
+  if (query.period_type) params.set("period_type", query.period_type);
+  if (typeof query.limit === "number") params.set("limit", String(query.limit));
+  const suffix = params.toString() ? `?${params.toString()}` : "";
+  const response = await fetch(
+    `/api/v1/v2/fundamentals/${encodeURIComponent(symbol.trim().toUpperCase())}/statements${suffix}`,
+    {
+      ...dbBackendFetchInit(),
+      signal,
+      headers: { "Content-Type": "application/json", ...dbBackendHeaders() },
+    },
+  );
+  if (!response.ok) {
+    throw new FundamentalsRequestError(await readApiErrorDetail(response), response.status);
+  }
+  return (await response.json()) as FinancialStatementsResponse;
 }
 
 // -- Portfolio --------------------------------------------------------------

@@ -19,6 +19,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
 )
@@ -301,3 +302,27 @@ class V2SectorStatistic(Base):
     percentile_ranks: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
     source: Mapped[str] = mapped_column(String(48))
     data_as_of: Mapped[date] = mapped_column(Date, index=True)
+
+
+class V2FinancialStatement(Base):
+    """One ticker's normalized financial statement line items for one reporting period."""
+
+    __tablename__ = "v2_financial_statements"
+    __table_args__ = (
+        Index(
+            "ix_v2_financial_statements_lookup",
+            "symbol_code",
+            "statement_type",
+            "period_type",
+            "period",
+        ),
+    )
+
+    symbol_code: Mapped[str] = mapped_column(String(16), primary_key=True)
+    statement_type: Mapped[str] = mapped_column(String(32), primary_key=True)
+    period: Mapped[date] = mapped_column(Date, primary_key=True)
+    period_type: Mapped[str] = mapped_column(String(16), primary_key=True)
+    template_group: Mapped[str] = mapped_column(String(16))
+    items: Mapped[dict[str, float | None]] = mapped_column(JSON, default=dict)
+    source: Mapped[str] = mapped_column(String(48))
+    data_as_of: Mapped[date] = mapped_column(Date)

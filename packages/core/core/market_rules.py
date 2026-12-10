@@ -79,3 +79,6 @@ DEFAULT_MARKET_RULES = MarketRules(
     sell_tax=Decimal("0.001"),
     trading_holidays=_TRADING_HOLIDAYS,
 )
+
+#: Per-exchange rules keyed by exchange code (HOSE, HNX, UPCoM).
+EXCHANGE_RULES: Mapping[str, ExchangeRules] = DEFAULT_MARKET_RULES.exchanges

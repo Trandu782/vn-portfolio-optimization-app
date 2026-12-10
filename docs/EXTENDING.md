@@ -12,6 +12,7 @@ the UI renders new options without a code change.
 | Return estimator | `core.optimize.interfaces.ReturnEstimator` | `return_estimators` | `packages/core/core/optimize/return_estimators/` |
 | Covariance estimator | `core.optimize.interfaces.CovarianceEstimator` | `covariance_estimators` | `packages/core/core/optimize/covariance_estimators/` |
 | Data provider | `data.interfaces.DataProvider` | `data.registry.data_providers` | `packages/data/data/providers/` |
+| Financial statement provider | `data.v2.statement_providers.FinancialStatementProvider` | `data.v2.statement_providers.statement_providers` | `packages/data/data/v2/statement_providers.py` |
 | Risk metric | `core.risk.interfaces.RiskMetric` | `core.risk.interfaces.risk_metrics` | `packages/core/core/risk/metrics/` |
 | Universe filter | `core.universe.UniverseFilter` | `core.universe.universe_filters` | `packages/core/core/filters/` |
 | Grouping | `data.v2.analytics.grouping.Grouping` | `data.v2.analytics.grouping.groupings` | `packages/data/data/v2/analytics/grouping.py` |
@@ -256,6 +257,12 @@ The remaining concepts follow the identical pattern, so only the hook differs:
   `packages/core/core/rebalance/cost_models/`.
 - **Rebalance policies** implement `decide(context)` and register in
   `packages/core/core/rebalance/policies/`.
+- **Financial statement providers** implement `get_statements(ticker, ...)` and
+  register in `packages/data/data/v2/statement_providers.py` (`statement_providers`),
+  using `STATEMENT_TEMPLATES` in `packages/data/data/v2/statements.py` as the
+  single source of truth for Bank and Non-Bank line items. For TCBS MCP
+  refreshes into R2/Supabase, use `scripts/import_tcbs_fundamentals.py` and the
+  `.agents/skills/refresh-tcbs-fundamentals/SKILL.md` workflow.
 
 ## Removed in V1.1 (may return in V2)
 

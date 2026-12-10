@@ -1876,6 +1876,113 @@
         "title": "FilterOption",
         "type": "object"
       },
+      "FinancialStatementsResponse": {
+        "description": "Typed financial statement payload served by ``GET /v2/fundamentals/{symbol}/statements``.",
+        "properties": {
+          "available_period_types": {
+            "items": {
+              "enum": [
+                "annual",
+                "quarter"
+              ],
+              "type": "string"
+            },
+            "title": "Available Period Types",
+            "type": "array"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          },
+          "line_items": {
+            "items": {
+              "$ref": "#/components/schemas/StatementLineItemSpec"
+            },
+            "title": "Line Items",
+            "type": "array"
+          },
+          "period_type": {
+            "enum": [
+              "annual",
+              "quarter"
+            ],
+            "title": "Period Type",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/StatementPeriodColumn"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "statement_type": {
+            "enum": [
+              "income_statement",
+              "balance_sheet",
+              "cash_flow"
+            ],
+            "title": "Statement Type",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "template_group": {
+            "enum": [
+              "non_bank",
+              "bank"
+            ],
+            "title": "Template Group",
+            "type": "string"
+          },
+          "unit": {
+            "const": "billion_vnd",
+            "default": "billion_vnd",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "template_group",
+          "statement_type",
+          "period_type"
+        ],
+        "title": "FinancialStatementsResponse",
+        "type": "object"
+      },
       "Freshness": {
         "description": "Data freshness for the evaluated portfolio.",
         "properties": {
@@ -3956,6 +4063,129 @@
         "title": "PriceBar",
         "type": "object"
       },
+      "PriceRangeRequest": {
+        "description": "Requested tickers for Fireant-style 1D/1W/1M/1Y price ranges.",
+        "properties": {
+          "symbols": {
+            "description": "Up to 50 ticker codes.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "symbols"
+        ],
+        "title": "PriceRangeRequest",
+        "type": "object"
+      },
+      "PriceRangeResponse": {
+        "description": "Multi-window price range response for up to 50 requested tickers.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TickerPriceRange"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "title": "PriceRangeResponse",
+        "type": "object"
+      },
+      "PriceRangeWindow": {
+        "description": "Range summary over one trailing trading-session window.",
+        "properties": {
+          "close": {
+            "title": "Close",
+            "type": "number"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "pct_above_low": {
+            "default": 0.0,
+            "description": "Percentage above window low on a 0-100 scale.",
+            "title": "Pct Above Low",
+            "type": "number"
+          },
+          "pct_below_high": {
+            "default": 0.0,
+            "description": "Percentage below window high on a 0-100 scale.",
+            "title": "Pct Below High",
+            "type": "number"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Normalized position in [0.0, 1.0], or null when high == low.",
+            "title": "Position"
+          },
+          "sessions_used": {
+            "title": "Sessions Used",
+            "type": "integer"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "window_sessions": {
+            "title": "Window Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low",
+          "high",
+          "close",
+          "sessions_used",
+          "window_sessions",
+          "start_date",
+          "end_date"
+        ],
+        "title": "PriceRangeWindow",
+        "type": "object"
+      },
       "PriceSeries": {
         "description": "A price series returned by the API, with provenance and warnings.",
         "properties": {
@@ -5521,6 +5751,138 @@
         "title": "SharpeResponse",
         "type": "object"
       },
+      "StatementLineItemSpec": {
+        "description": "Metadata describing one line item in a financial statement template.",
+        "properties": {
+          "is_subtotal": {
+            "default": false,
+            "title": "Is Subtotal",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label_en": {
+            "title": "Label En",
+            "type": "string"
+          },
+          "label_vi": {
+            "title": "Label Vi",
+            "type": "string"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "qoq_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qoq Key"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "unit": {
+            "default": "billion_vnd",
+            "enum": [
+              "billion_vnd",
+              "percent"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "yoy_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yoy Key"
+          }
+        },
+        "required": [
+          "key",
+          "label_en",
+          "label_vi",
+          "section",
+          "order"
+        ],
+        "title": "StatementLineItemSpec",
+        "type": "object"
+      },
+      "StatementPeriodColumn": {
+        "description": "One reporting period column ordered oldest -> newest in the statement table.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "period": {
+            "format": "date",
+            "title": "Period",
+            "type": "string"
+          },
+          "qoq": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Qoq",
+            "type": "object"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "yoy": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Yoy",
+            "type": "object"
+          }
+        },
+        "required": [
+          "period",
+          "label"
+        ],
+        "title": "StatementPeriodColumn",
+        "type": "object"
+      },
       "StockPerformanceBlock": {
         "description": "Growth-of-100 and risk summary for one stock.",
         "properties": {
@@ -5678,6 +6040,132 @@
           "symbols"
         ],
         "title": "SymbolListResponse",
+        "type": "object"
+      },
+      "TickerPriceRange": {
+        "description": "Latest close, 1D reference/limits/status, and 1D/1W/1M/1Y price ranges.",
+        "properties": {
+          "ceiling_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling Price"
+          },
+          "change_1d_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1D percentage change vs prior close on a 0-100 scale.",
+            "title": "Change 1D Pct"
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange"
+          },
+          "floor_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Price"
+          },
+          "latest_close": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Close"
+          },
+          "latest_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Date"
+          },
+          "price_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ceiling",
+                  "up",
+                  "ref",
+                  "down",
+                  "floor"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Status"
+          },
+          "ref_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Price"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "windows": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PriceRangeWindow"
+            },
+            "propertyNames": {
+              "enum": [
+                "1d",
+                "1w",
+                "1m",
+                "1y"
+              ]
+            },
+            "title": "Windows",
+            "type": "object"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "title": "TickerPriceRange",
         "type": "object"
       },
       "TickerSnapshot": {
@@ -8374,6 +8862,90 @@
         ]
       }
     },
+    "/api/v1/v2/fundamentals/{symbol}/statements": {
+      "get": {
+        "description": "Return a ticker's annual or quarterly financial statement table and template.",
+        "operationId": "get_financial_statements_api_v1_v2_fundamentals__symbol__statements_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statement_type",
+            "required": false,
+            "schema": {
+              "default": "income_statement",
+              "enum": [
+                "income_statement",
+                "balance_sheet",
+                "cash_flow"
+              ],
+              "title": "Statement Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_type",
+            "required": false,
+            "schema": {
+              "default": "annual",
+              "enum": [
+                "annual",
+                "quarter"
+              ],
+              "title": "Period Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 40,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialStatementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Financial Statements",
+        "tags": [
+          "v2"
+        ]
+      }
+    },
     "/api/v1/v2/market-heatmap": {
       "get": {
         "description": "Return a market-wide treemap heatmap payload for Top 100 Cap or VN30.",
@@ -8468,6 +9040,48 @@
           }
         },
         "summary": "Get Market Heatmap",
+        "tags": [
+          "v2"
+        ]
+      }
+    },
+    "/api/v1/v2/price-range": {
+      "post": {
+        "description": "Return 1D/1W/1M/1Y adjusted price ranges and 1D exchange limits for ``symbols``.",
+        "operationId": "post_price_range_api_v1_v2_price_range_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceRangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceRangeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Price Range",
         "tags": [
           "v2"
         ]

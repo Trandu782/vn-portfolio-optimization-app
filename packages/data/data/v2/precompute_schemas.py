@@ -248,6 +248,21 @@ class SectorStatisticRecord(BaseModel):
     data_as_of: date
 
 
+class StatementRecord(BaseModel):
+    """One ticker's normalized financial statement for one reporting period."""
+
+    model_config = ConfigDict(frozen=True)
+
+    symbol: str
+    statement_type: Literal["income_statement", "balance_sheet", "cash_flow"]
+    period: date
+    period_type: Literal["annual", "quarter"]
+    template_group: Literal["non_bank", "bank"]
+    items: dict[str, float | None] = Field(default_factory=dict)
+    source: str
+    data_as_of: date
+
+
 __all__ = [
     "AdjustmentAnomalyRecord",
     "AdjustmentFlagRecord",
@@ -262,6 +277,7 @@ __all__ = [
     "RatioRecord",
     "ReturnPoint",
     "SectorStatisticRecord",
+    "StatementRecord",
     "StepResult",
     "TickerRecord",
     "TickerSnapshot",

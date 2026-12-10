@@ -41,10 +41,13 @@ EXPECTED_TABLES = {
     "v2_adjustment_flags",
     "v2_financial_ratios",
     "v2_sector_statistics",
+    "v2_financial_statements",
 }
 
 #: (revision_to_downgrade_to, tables_that_migration created and must now be gone).
-_REV_DOWN: tuple[tuple[str, set[str]], ...] = (
+_REV_DOWN: tuple[tuple[str | None, set[str]], ...] = (
+    ("0006_v2_query_indexes", {"v2_financial_statements"}),
+    ("0005_v2_financial_ratios", set()),
     ("0004_v2_adjustment_flag_anomalies", {"v2_financial_ratios", "v2_sector_statistics"}),
     ("0003_v2_adjustment_flags", set()),  # 0004 only drops the anomalies column
     ("0002_v2_precompute", {"v2_adjustment_flags"}),
@@ -139,7 +142,7 @@ def test_0006_v2_query_indexes_upgrade_and_downgrade(
 ) -> None:
     """Migration 0006 creates and cleanly drops query-performance indexes."""
     url = f"sqlite:///{(tmp_path / 'migrate.db').as_posix()}"
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "0006_v2_query_indexes")
     engine = create_engine(url)
     try:
         insp = inspect(engine)
@@ -150,7 +153,7 @@ def test_0006_v2_query_indexes_upgrade_and_downgrade(
     assert "ix_v2_daily_prices_date" in price_indexes
     assert "ix_v2_financial_ratios_period" in ratio_indexes
 
-    command.downgrade(alembic_config, "-1")
+    command.downgrade(alembic_config, "0005_v2_financial_ratios")
     engine = create_engine(url)
     try:
         insp = inspect(engine)
@@ -160,6 +163,31 @@ def test_0006_v2_query_indexes_upgrade_and_downgrade(
         engine.dispose()
     assert "ix_v2_daily_prices_date" not in price_indexes_after
     assert "ix_v2_financial_ratios_period" not in ratio_indexes_after
+
+
+def test_0007_v2_financial_statements_upgrade_and_downgrade(
+    alembic_config: Config, tmp_path: Path
+) -> None:
+    """Migration 0007 creates and cleanly drops v2_financial_statements and its index."""
+    url = f"sqlite:///{(tmp_path / 'migrate.db').as_posix()}"
+    command.upgrade(alembic_config, "head")
+    engine = create_engine(url)
+    try:
+        insp = inspect(engine)
+        assert "v2_financial_statements" in insp.get_table_names()
+        stmt_indexes = {
+            idx["name"] for idx in insp.get_indexes("v2_financial_statements")
+        }
+        assert "ix_v2_financial_statements_lookup" in stmt_indexes
+    finally:
+        engine.dispose()
+
+    command.downgrade(alembic_config, "0006_v2_query_indexes")
+    engine = create_engine(url)
+    try:
+        assert "v2_financial_statements" not in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()
 
 
 def test_v2_progress_state_column_supports_pre_screen_rejected(

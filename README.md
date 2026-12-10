@@ -187,6 +187,27 @@ powered by `packages/core/core/backtest/` (pure `numpy`, `pandas`, `scipy`, and
   ratios in the Fundamentals detail table, alongside responsive table, contrast,
   and tooltip layout fixes across Fundamentals and Market Heatmap.
 
+### v3.0.5 — Price Range Bars & Financial Statements
+
+- **Fireant-Style Price Range Bars (Optimize Step 1)** — Adds an independent
+  **Price range** table inside Optimize Step 1's collapsible
+  **Track selected stocks vs benchmark** panel (`POST /api/v1/v2/price-range`,
+  `core.risk.price_range`), plotting 1D, 1W (5D), 1M (21D), and 1Y (252D)
+  adjusted price ranges anchored at each ticker's latest session, with 1D
+  Vietnam exchange colors (ceiling/up/ref/down/floor), prior-close reference
+  tick, hover tooltips, and sorting by 52W range position.
+- **3 Financial Statements (Annual & Quarterly)** — Restructures **Sector →
+  Fundamentals** with a shared ticker search and a **Financial ratios** |
+  **Financial statements** segmented toggle (`GET /api/v1/v2/fundamentals/{symbol}/statements`,
+  migration `0007_v2_financial_statements`), rendering Bank and Non-Bank Income
+  Statement, Balance Sheet, and Cash Flow tables in Billion VND with Vietnamese
+  `InfoTip` labels, YoY/QoQ growth sub-values, and click-to-plot bar charts.
+- **Extensible Statement Ingestion & R2 Concurrency Safety** — Adds the
+  `FinancialStatementProvider` registry (`data.v2.statement_providers`), VN
+  reporting-deadline staleness planner (`data.v2.tcbs_statements_import`),
+  unified `scripts/import_tcbs_fundamentals.py` CLI with R2 `manifest.json`
+  optimistic locking, and `.agents/skills/refresh-tcbs-fundamentals/SKILL.md`.
+
 ## Layout
 
 ```

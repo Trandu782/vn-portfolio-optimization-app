@@ -33,6 +33,9 @@ V2_TABLES = (
     "v2_corporate_actions",
     "v2_adjustment_flags",
     "v2_progress",
+    "v2_financial_ratios",
+    "v2_sector_statistics",
+    "v2_financial_statements",
 )
 
 
@@ -98,7 +101,9 @@ def main() -> int:
                     " SELECT data_as_of FROM v2_liquidity UNION ALL"
                     " SELECT data_as_of FROM v2_market_cap UNION ALL"
                     " SELECT data_as_of FROM v2_corporate_actions UNION ALL"
-                    " SELECT data_as_of FROM v2_adjustment_flags) AS d"
+                    " SELECT data_as_of FROM v2_adjustment_flags UNION ALL"
+                    " SELECT data_as_of FROM v2_financial_ratios UNION ALL"
+                    " SELECT data_as_of FROM v2_financial_statements) AS d"
                 )
             )
             benchmark_rows = session.execute(

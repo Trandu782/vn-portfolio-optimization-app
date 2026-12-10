@@ -6,6 +6,21 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### v3.0.5
+
+- **Fireant-Style Price Range Bars (Optimize Step 1)**:
+  - Added pure domain multi-window price-range calculations (`PRICE_RANGE_WINDOWS`, `compute_ticker_price_range`, `classify_1d_status`, `exchange_rule_for`) in `packages/core/core/risk/price_range.py` (exported from `core.risk`) and exported `EXCHANGE_RULES` in `packages/core/core/market_rules.py`.
+  - Added `V2Store.get_recent_price_range_bars` (single window-function query for the latest 253 adjusted sessions per ticker, scaling historical `high`/`low` when `close_raw` differs from `close_adj`) and `PriceRangeService` in `packages/data/data/v2/price_range.py`, exposed at `POST /api/v1/v2/price-range` in `apps/api/app/api/v1/v2.py`.
+  - Added `apps/web/lib/price-range.ts`, `PriceRangeBar.tsx` (1D/1W/1M/1Y horizontal range bars with VN market 1D colors, prior-close reference tick, short-history badges, and `TooltipBox` hover details including ceiling/floor), and `PriceRangeTable.tsx` (sortable by ticker, close, 1D %, and 52W range position) integrated independently into `StockBenchmarkPanel.tsx`.
+  - Covered by `packages/core/tests/test_price_range.py`, `apps/api/tests/test_v2_price_range_endpoint.py`, and `apps/web/lib/price-range.test.ts`.
+- **Financial Statements (Income Statement, Balance Sheet, Cash Flow — Annual & Quarterly)**:
+  - Added Alembic migration `packages/data/alembic/versions/0007_v2_financial_statements.py`, ORM model `V2FinancialStatement`, `StatementRecord` schema, and `V2Store` statement read/write/freshness helpers.
+  - Added backend line-item template registry (`STATEMENT_TEMPLATES` for Bank & Non-Bank × Income Statement / Balance Sheet / Cash Flow) and `FinancialStatementsService` in `packages/data/data/v2/statements.py`, exposed at `GET /api/v1/v2/fundamentals/{symbol}/statements` in `apps/api/app/api/v1/v2.py`.
+  - Added pluggable `FinancialStatementProvider` registry (`packages/data/data/v2/statement_providers.py` with `tcbs_mcp_cache`), TCBS statement parser & VN reporting-deadline staleness planner (`packages/data/data/v2/tcbs_statements_import.py`), unified CLI `scripts/import_tcbs_fundamentals.py` (with R2 `manifest.json` optimistic-concurrency protection), updated `scripts/verify_v2_db.py`, and workspace skill `.agents/skills/refresh-tcbs-fundamentals/SKILL.md`.
+  - Restructured **Sector → Fundamentals** (`FundamentalsAnalysis.tsx`, `FundamentalsControls.tsx`) with shared ticker search and a `Financial ratios` | `Financial statements` segmented toggle, plus `apps/web/lib/statements.ts`, `FinancialStatementsDetail.tsx`, and `FinancialStatementsPanel.tsx` (Vietstock/Fireant-style Billion VND table with Vietnamese `InfoTip` labels, YoY/QoQ growth sub-values, and click-to-plot interactive Recharts bar chart).
+  - Regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`, and added `fetchPriceRanges` and `fetchFinancialStatements` in `apps/web/lib/api.ts`.
+  - Covered by `packages/data/tests/test_v2_migrations.py`, `packages/data/tests/test_v2_statements.py`, `packages/data/tests/test_v2_tcbs_statements_import.py`, `apps/api/tests/test_v2_statements_endpoint.py`, and `apps/web/lib/statements.test.ts`.
+
 ### v3.0.4
 
 - **Market Heatmap Treemap**:

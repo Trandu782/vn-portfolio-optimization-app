@@ -20,11 +20,13 @@ const PEER_OPTIONS: Array<{ id: PeerVariant; label: string; tip: string }> = [
 export function FundamentalsControls({
   symbol,
   peerVariant,
+  showPeerSet = true,
   onSymbol,
   onPeerVariant,
 }: {
   symbol: string | null;
   peerVariant: PeerVariant;
+  showPeerSet?: boolean;
   onSymbol: (code: string) => void;
   onPeerVariant: (variant: PeerVariant) => void;
 }) {
@@ -69,7 +71,7 @@ export function FundamentalsControls({
   }
 
   return (
-    <Card className="grid gap-4 sm:grid-cols-2">
+    <Card className={`grid gap-4 ${showPeerSet ? "sm:grid-cols-2" : ""}`}>
       <form onSubmit={handleSubmit} className="space-y-1.5 text-sm">
         <label htmlFor="fund-ticker-search" className="block font-medium text-fg">
           Ticker
@@ -107,33 +109,35 @@ export function FundamentalsControls({
         </span>
       </form>
 
-      <div className="space-y-1.5 text-sm">
-        <span className="block font-medium text-fg">Peer set</span>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Peer set">
-          {PEER_OPTIONS.map((option) => {
-            const active = option.id === peerVariant;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                title={option.tip}
-                aria-pressed={active}
-                onClick={() => onPeerVariant(option.id)}
-                className={`min-h-[36px] rounded-md border px-3 py-1 text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  active
-                    ? "border-accent bg-accent text-white"
-                    : "border-strong bg-raised text-fg-secondary hover:bg-surface hover:text-fg"
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
+      {showPeerSet && (
+        <div className="space-y-1.5 text-sm">
+          <span className="block font-medium text-fg">Peer set</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Peer set">
+            {PEER_OPTIONS.map((option) => {
+              const active = option.id === peerVariant;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  title={option.tip}
+                  aria-pressed={active}
+                  onClick={() => onPeerVariant(option.id)}
+                  className={`min-h-[36px] rounded-md border px-3 py-1 text-xs font-medium transition-colors duration-150 ease-unslop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    active
+                      ? "border-accent bg-accent text-white"
+                      : "border-strong bg-raised text-fg-secondary hover:bg-surface hover:text-fg"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="block text-xs text-fg-muted">
+            The peer set never crosses sectors, so banks are never compared with non-financials.
+          </span>
         </div>
-        <span className="block text-xs text-fg-muted">
-          The peer set never crosses sectors, so banks are never compared with non-financials.
-        </span>
-      </div>
+      )}
     </Card>
   );
 }

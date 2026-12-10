@@ -144,7 +144,7 @@ def _bulk_upsert(
             statement = sqlite_insert(model).values(batch)
             statement = statement.on_conflict_do_update(
                 index_elements=list(key_columns),
-                set_={col: getattr(statement.excluded, col) for col in update_columns},
+                set_={col: statement.excluded[col] for col in update_columns},
             )
             session.execute(statement)
         elif dialect == "postgresql":
@@ -153,7 +153,7 @@ def _bulk_upsert(
             pg_statement = pg_insert(model).values(batch)
             pg_statement = pg_statement.on_conflict_do_update(
                 index_elements=list(key_columns),
-                set_={col: getattr(pg_statement.excluded, col) for col in update_columns},
+                set_={col: pg_statement.excluded[col] for col in update_columns},
             )
             session.execute(pg_statement)
         else:  # pragma: no cover - other databases use a portable merge

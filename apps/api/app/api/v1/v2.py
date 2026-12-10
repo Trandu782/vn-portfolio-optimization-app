@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Annotated, cast
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 
 from core.validation import MarketDate, TickerSymbol
 from data.context import get_context
@@ -34,7 +35,14 @@ from data.v2.analytics.universe_service import (
 )
 from data.v2.fundamentals import FundamentalsComparison, FundamentalsService, PeerVariant
 from data.v2.precompute_schemas import CoverageSummary, TickerSnapshot
+from data.v2.price_range import PriceRangeResponse, PriceRangeService
 from data.v2.reader import sector_coverage, ticker_snapshot
+from data.v2.statements import (
+    FinancialStatementsResponse,
+    FinancialStatementsService,
+    StatementPeriodType,
+    StatementType,
+)
 
 router = APIRouter(tags=["v2"])
 
@@ -256,6 +264,51 @@ def get_market_heatmap(
             custom_start=custom_start,
             custom_end=custom_end,
         )
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    response.headers["Cache-Control"] = _V2_CACHE_CONTROL
+    return payload
+
+
+class PriceRangeRequest(BaseModel):
+    """Requested tickers for Fireant-style 1D/1W/1M/1Y price ranges."""
+
+    symbols: list[TickerSymbol] = Field(
+        ..., min_length=1, max_length=50, description="Up to 50 ticker codes."
+    )
+
+
+@router.post("/v2/price-range", response_model=PriceRangeResponse)
+def post_price_range(payload: PriceRangeRequest) -> PriceRangeResponse:
+    """Return 1D/1W/1M/1Y adjusted price ranges and 1D exchange limits for ``symbols``."""
+    try:
+        return PriceRangeService(get_context().session_factory).get_ranges(payload.symbols)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get(
+    "/v2/fundamentals/{symbol}/statements",
+    response_model=FinancialStatementsResponse,
+)
+def get_financial_statements(
+    symbol: TickerSymbol,
+    response: Response,
+    statement_type: Annotated[StatementType, Query()] = "income_statement",
+    period_type: Annotated[StatementPeriodType, Query()] = "annual",
+    limit: Annotated[int, Query(ge=1, le=40)] = 8,
+) -> FinancialStatementsResponse:
+    """Return a ticker's annual or quarterly financial statement table and template."""
+    service = FinancialStatementsService(get_context().session_factory)
+    try:
+        payload = service.get_statements(
+            symbol,
+            statement_type=statement_type,
+            period_type=period_type,
+            limit=limit,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ValueError, KeyError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     response.headers["Cache-Control"] = _V2_CACHE_CONTROL

@@ -702,6 +702,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/v2/fundamentals/{symbol}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Financial Statements
+         * @description Return a ticker's annual or quarterly financial statement table and template.
+         */
+        get: operations["get_financial_statements_api_v1_v2_fundamentals__symbol__statements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/v2/market-heatmap": {
         parameters: {
             query?: never;
@@ -716,6 +736,26 @@ export interface paths {
         get: operations["get_market_heatmap_api_v1_v2_market_heatmap_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/v2/price-range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Price Range
+         * @description Return 1D/1W/1M/1Y adjusted price ranges and 1D exchange limits for ``symbols``.
+         */
+        post: operations["post_price_range_api_v1_v2_price_range_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1631,6 +1671,47 @@ export interface components {
             } | null;
         };
         /**
+         * FinancialStatementsResponse
+         * @description Typed financial statement payload served by ``GET /v2/fundamentals/{symbol}/statements``.
+         */
+        FinancialStatementsResponse: {
+            /** Available Period Types */
+            available_period_types?: ("annual" | "quarter")[];
+            /** Data As Of */
+            data_as_of?: string | null;
+            /** Line Items */
+            line_items?: components["schemas"]["StatementLineItemSpec"][];
+            /**
+             * Period Type
+             * @enum {string}
+             */
+            period_type: "annual" | "quarter";
+            /** Periods */
+            periods?: components["schemas"]["StatementPeriodColumn"][];
+            /** Provider */
+            provider?: string | null;
+            /** Sector */
+            sector?: string | null;
+            /**
+             * Statement Type
+             * @enum {string}
+             */
+            statement_type: "income_statement" | "balance_sheet" | "cash_flow";
+            /** Symbol */
+            symbol: string;
+            /**
+             * Template Group
+             * @enum {string}
+             */
+            template_group: "non_bank" | "bank";
+            /**
+             * Unit
+             * @default billion_vnd
+             * @constant
+             */
+            unit: "billion_vnd";
+        };
+        /**
          * Freshness
          * @description Data freshness for the evaluated portfolio.
          */
@@ -2487,6 +2568,72 @@ export interface components {
             volume: number;
         };
         /**
+         * PriceRangeRequest
+         * @description Requested tickers for Fireant-style 1D/1W/1M/1Y price ranges.
+         */
+        PriceRangeRequest: {
+            /**
+             * Symbols
+             * @description Up to 50 ticker codes.
+             */
+            symbols: string[];
+        };
+        /**
+         * PriceRangeResponse
+         * @description Multi-window price range response for up to 50 requested tickers.
+         */
+        PriceRangeResponse: {
+            /** As Of */
+            as_of?: string | null;
+            /** Items */
+            items?: components["schemas"]["TickerPriceRange"][];
+            /** Missing */
+            missing?: string[];
+        };
+        /**
+         * PriceRangeWindow
+         * @description Range summary over one trailing trading-session window.
+         */
+        PriceRangeWindow: {
+            /** Close */
+            close: number;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /**
+             * Pct Above Low
+             * @description Percentage above window low on a 0-100 scale.
+             * @default 0
+             */
+            pct_above_low: number;
+            /**
+             * Pct Below High
+             * @description Percentage below window high on a 0-100 scale.
+             * @default 0
+             */
+            pct_below_high: number;
+            /**
+             * Position
+             * @description Normalized position in [0.0, 1.0], or null when high == low.
+             */
+            position?: number | null;
+            /** Sessions Used */
+            sessions_used: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Window Sessions */
+            window_sessions: number;
+        };
+        /**
          * PriceSeries
          * @description A price series returned by the API, with provenance and warnings.
          */
@@ -3206,6 +3353,62 @@ export interface components {
             sharpe: number;
         };
         /**
+         * StatementLineItemSpec
+         * @description Metadata describing one line item in a financial statement template.
+         */
+        StatementLineItemSpec: {
+            /**
+             * Is Subtotal
+             * @default false
+             */
+            is_subtotal: boolean;
+            /** Key */
+            key: string;
+            /** Label En */
+            label_en: string;
+            /** Label Vi */
+            label_vi: string;
+            /** Order */
+            order: number;
+            /** Qoq Key */
+            qoq_key?: string | null;
+            /** Section */
+            section: string;
+            /**
+             * Unit
+             * @default billion_vnd
+             * @enum {string}
+             */
+            unit: "billion_vnd" | "percent";
+            /** Yoy Key */
+            yoy_key?: string | null;
+        };
+        /**
+         * StatementPeriodColumn
+         * @description One reporting period column ordered oldest -> newest in the statement table.
+         */
+        StatementPeriodColumn: {
+            /** Label */
+            label: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Qoq */
+            qoq?: {
+                [key: string]: number | null;
+            };
+            /** Values */
+            values?: {
+                [key: string]: number | null;
+            };
+            /** Yoy */
+            yoy?: {
+                [key: string]: number | null;
+            };
+        };
+        /**
          * StockPerformanceBlock
          * @description Growth-of-100 and risk summary for one stock.
          */
@@ -3258,6 +3461,37 @@ export interface components {
             exchange: string | null;
             /** Symbols */
             symbols: components["schemas"]["SymbolInfo"][];
+        };
+        /**
+         * TickerPriceRange
+         * @description Latest close, 1D reference/limits/status, and 1D/1W/1M/1Y price ranges.
+         */
+        TickerPriceRange: {
+            /** Ceiling Price */
+            ceiling_price?: number | null;
+            /**
+             * Change 1D Pct
+             * @description 1D percentage change vs prior close on a 0-100 scale.
+             */
+            change_1d_pct?: number | null;
+            /** Exchange */
+            exchange?: string | null;
+            /** Floor Price */
+            floor_price?: number | null;
+            /** Latest Close */
+            latest_close?: number | null;
+            /** Latest Date */
+            latest_date?: string | null;
+            /** Price Status */
+            price_status?: ("ceiling" | "up" | "ref" | "down" | "floor") | null;
+            /** Ref Price */
+            ref_price?: number | null;
+            /** Symbol */
+            symbol: string;
+            /** Windows */
+            windows?: {
+                [key: string]: components["schemas"]["PriceRangeWindow"];
+            };
         };
         /**
          * TickerSnapshot
@@ -4690,6 +4924,41 @@ export interface operations {
             };
         };
     };
+    get_financial_statements_api_v1_v2_fundamentals__symbol__statements_get: {
+        parameters: {
+            query?: {
+                statement_type?: "income_statement" | "balance_sheet" | "cash_flow";
+                period_type?: "annual" | "quarter";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialStatementsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_market_heatmap_api_v1_v2_market_heatmap_get: {
         parameters: {
             query?: {
@@ -4711,6 +4980,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketHeatmapPayload"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_price_range_api_v1_v2_price_range_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceRangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceRangeResponse"];
                 };
             };
             /** @description Validation Error */

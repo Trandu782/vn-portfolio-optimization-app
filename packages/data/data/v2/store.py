@@ -20,12 +20,14 @@ from typing import Literal
 from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 
+from core.risk.price_range import PriceRangeBar
 from data.db.models import (
     IndexDaily,
     V2AdjustmentFlag,
     V2CorporateAction,
     V2DailyPrice,
     V2FinancialRatio,
+    V2FinancialStatement,
     V2Liquidity,
     V2MarketCap,
     V2Membership,
@@ -44,6 +46,7 @@ from data.v2.precompute_schemas import (
     ProgressRecord,
     RatioRecord,
     SectorStatisticRecord,
+    StatementRecord,
     TickerRecord,
 )
 from data.v2.schemas import AdjustedOHLCV, CorporateAction, SectorMap
@@ -205,6 +208,19 @@ def _sector_statistic_record(row: V2SectorStatistic) -> SectorStatisticRecord:
         minimum=row.minimum,
         maximum=row.maximum,
         percentile_ranks=dict(row.percentile_ranks or {}),
+        source=row.source,
+        data_as_of=row.data_as_of,
+    )
+
+
+def _statement_record(row: V2FinancialStatement) -> StatementRecord:
+    return StatementRecord(
+        symbol=row.symbol_code,
+        statement_type=row.statement_type,  # type: ignore[arg-type]
+        period=row.period,
+        period_type=row.period_type,  # type: ignore[arg-type]
+        template_group=row.template_group,  # type: ignore[arg-type]
+        items=dict(row.items or {}),
         source=row.source,
         data_as_of=row.data_as_of,
     )
@@ -509,6 +525,75 @@ class V2Store:
                     (bar_date, float(close_adj))
                 )
         return grouped
+
+    def get_recent_price_range_bars(
+        self,
+        symbols: Sequence[str],
+        *,
+        sessions: int = 253,
+    ) -> tuple[dict[str, list[PriceRangeBar]], dict[str, str]]:
+        """Return up to the latest ``sessions`` adjusted bars and exchanges per ticker."""
+        unique = sorted({symbol.strip().upper() for symbol in symbols if symbol.strip()})
+        if not unique:
+            return {}, {}
+
+        ranked = (
+            select(
+                V2DailyPrice.symbol_code.label("symbol_code"),
+                V2DailyPrice.date.label("date"),
+                V2DailyPrice.high.label("high"),
+                V2DailyPrice.low.label("low"),
+                V2DailyPrice.close_adj.label("close_adj"),
+                V2DailyPrice.close_raw.label("close_raw"),
+                func.row_number()
+                .over(
+                    partition_by=V2DailyPrice.symbol_code,
+                    order_by=V2DailyPrice.date.desc(),
+                )
+                .label("rn"),
+            )
+            .where(V2DailyPrice.symbol_code.in_(unique))
+            .subquery()
+        )
+        bars_stmt = (
+            select(
+                ranked.c.symbol_code,
+                ranked.c.date,
+                ranked.c.high,
+                ranked.c.low,
+                ranked.c.close_adj,
+                ranked.c.close_raw,
+            )
+            .where(ranked.c.rn <= sessions)
+            .order_by(ranked.c.symbol_code, ranked.c.date.asc())
+        )
+        bars_by_symbol: dict[str, list[PriceRangeBar]] = {}
+        for symbol_code, bar_date, high, low, close_adj, close_raw in self._session.execute(
+            bars_stmt
+        ):
+            adj = float(close_adj)
+            if close_raw is not None and close_raw > 0.0 and adj > 0.0:
+                factor = adj / float(close_raw)
+            else:
+                factor = 1.0
+            bars_by_symbol.setdefault(symbol_code.upper(), []).append(
+                PriceRangeBar(
+                    date=bar_date,
+                    high=float(high) * factor,
+                    low=float(low) * factor,
+                    close=adj,
+                )
+            )
+
+        exchange_stmt = select(V2TickerMaster.ticker, V2TickerMaster.exchange).where(
+            V2TickerMaster.ticker.in_(unique)
+        )
+        exchanges = {
+            ticker.upper(): exchange
+            for ticker, exchange in self._session.execute(exchange_stmt)
+            if exchange
+        }
+        return bars_by_symbol, exchanges
 
     def latest_price_date(self, symbol: str) -> date | None:
         """Return the newest stored bar date for ``symbol`` (or ``None``)."""
@@ -1131,6 +1216,116 @@ class V2Store:
         """Return the number of precomputed sector-statistic rows."""
         total = self._session.scalar(select(func.count()).select_from(V2SectorStatistic))
         return int(total or 0)
+
+    # -- financial statements ---------------------------------------------
+    def upsert_statements(self, records: Sequence[StatementRecord]) -> int:
+        """Upsert per-ticker, per-period normalized financial statements."""
+        rows = [
+            {
+                "symbol_code": record.symbol.strip().upper(),
+                "statement_type": record.statement_type,
+                "period": record.period,
+                "period_type": record.period_type,
+                "template_group": record.template_group,
+                "items": dict(record.items),
+                "source": record.source,
+                "data_as_of": record.data_as_of,
+            }
+            for record in records
+        ]
+        return _bulk_upsert(
+            self._session,
+            V2FinancialStatement,
+            rows,
+            key_columns=["symbol_code", "statement_type", "period", "period_type"],
+            update_columns=["template_group", "items", "source", "data_as_of"],
+        )
+
+    def get_statements(
+        self,
+        symbol: str,
+        *,
+        statement_type: str,
+        period_type: str,
+        limit: int | None = None,
+    ) -> list[StatementRecord]:
+        """Return stored statements for ``symbol``, newest period first."""
+        statement = (
+            select(V2FinancialStatement)
+            .where(
+                V2FinancialStatement.symbol_code == symbol.strip().upper(),
+                V2FinancialStatement.statement_type == statement_type,
+                V2FinancialStatement.period_type == period_type,
+            )
+            .order_by(V2FinancialStatement.period.desc())
+        )
+        if limit is not None and limit > 0:
+            statement = statement.limit(limit)
+        return [_statement_record(row) for row in self._session.scalars(statement)]
+
+    def list_statements(
+        self,
+        *,
+        symbol: str | None = None,
+        statement_type: str | None = None,
+        period_type: str | None = None,
+    ) -> list[StatementRecord]:
+        """Return stored financial statements, optionally filtered."""
+        statement = select(V2FinancialStatement)
+        if symbol is not None:
+            statement = statement.where(
+                V2FinancialStatement.symbol_code == symbol.strip().upper()
+            )
+        if statement_type is not None:
+            statement = statement.where(
+                V2FinancialStatement.statement_type == statement_type
+            )
+        if period_type is not None:
+            statement = statement.where(V2FinancialStatement.period_type == period_type)
+        statement = statement.order_by(
+            V2FinancialStatement.symbol_code,
+            V2FinancialStatement.statement_type,
+            V2FinancialStatement.period_type,
+            V2FinancialStatement.period.desc(),
+        )
+        return [_statement_record(row) for row in self._session.scalars(statement)]
+
+    def list_statement_period_types(
+        self, symbol: str, *, statement_type: str | None = None
+    ) -> list[str]:
+        """Return distinct ``period_type`` values stored for ``symbol``."""
+        statement = (
+            select(V2FinancialStatement.period_type)
+            .where(V2FinancialStatement.symbol_code == symbol.strip().upper())
+            .distinct()
+        )
+        if statement_type is not None:
+            statement = statement.where(
+                V2FinancialStatement.statement_type == statement_type
+            )
+        return list(self._session.scalars(statement))
+
+    def has_any_statements(self, symbol: str) -> bool:
+        """Return ``True`` when at least one statement row exists for ``symbol``."""
+        found = self._session.scalar(
+            select(V2FinancialStatement.period)
+            .where(V2FinancialStatement.symbol_code == symbol.strip().upper())
+            .limit(1)
+        )
+        return found is not None
+
+    def statement_freshness_summary(self) -> dict[str, dict[str, date]]:
+        """Return ``{symbol: {period_type: max_period}}`` across all stored statements."""
+        statement = select(
+            V2FinancialStatement.symbol_code,
+            V2FinancialStatement.period_type,
+            func.max(V2FinancialStatement.period),
+        ).group_by(V2FinancialStatement.symbol_code, V2FinancialStatement.period_type)
+        summary: dict[str, dict[str, date]] = {}
+        for sym, pt, max_period in self._session.execute(statement):
+            if max_period is not None:
+                summary.setdefault(sym.upper(), {})[pt] = max_period
+        return summary
 
 
 __all__ = ["V2Store"]
