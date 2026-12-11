@@ -22,6 +22,12 @@ project follows [Semantic Versioning](https://semver.org/).
   - Covered by `packages/data/tests/test_v2_migrations.py`, `packages/data/tests/test_v2_statements.py`, `packages/data/tests/test_v2_tcbs_statements_import.py`, `apps/api/tests/test_v2_statements_endpoint.py`, and `apps/web/lib/statements.test.ts`.
 - **Optimize Tab Sector Resolution Fix**:
   - `POST /api/v1/optimize` and `POST /api/v1/optimize/frontier` now resolve ticker sectors from the V2 `v2_sector_map` table (`V2Store.get_sectors_batch`, `DataService.get_sectors_batch`) when the request omits `sectors`, so the sector allocation bar and the sector column no longer show `Unknown 100%` and `max_sector_weight` caps the real ICB level-2 sectors. Both responses return the resolved `sectors` map, and `OptimizeBuilder.tsx` merges it with the universe view before rendering the results and the backtest. Covered by `test_optimize_and_frontier_resolve_v2_sectors_without_request_map`.
+- **Optimize 0-Lot Allocations & Excess Residual Cash Fix**:
+  - `core.optimize.lot_rounding.round_to_lots` now runs a two-pass conversion: the existing floor pass plus a greedy residual reallocation that adds one lot at a time to the position whose squared weight error (L2 tracking error) drops the most. A lot is added only when it strictly reduces the error (`delta < 0`, i.e. the target is more than half a lot above the value held) and fits in the remaining cash, so non-zero weights such as `VIC`/`VHM` no longer stay at 0 lots and the result still never invests more than the capital. Covered by `test_lot_rounding_reallocates_residual_cash_to_reduce_tracking_error` and `test_lot_rounding_keeps_zero_when_single_lot_worsens_error_or_exceeds_capital`.
+  - Guarded the lot-sizing price path against non-positive closes: `V2Store.get_prices_slim_batch` and `DataService._price_series_from_v2` fall back from `close_raw` to `close_adj` when the raw close is `<= 0`, and `_latest_prices` only keeps strictly positive closes.
+  - `OptimizeResponse` and `FrontierResponse` now expose the `prices` dict used for lot rounding; `OptimizeBuilder.tsx` explains a non-zero weight that stays at `0` lots with an `InfoTip` (1 lot cost vs affordable allocation) and shows the residual cash as a percentage of total capital.
+  - Also tightened two pre-existing `V2Store` SQLAlchemy select typings so `mypy` stays clean. Regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`.
+
 
 ### v3.0.4
 

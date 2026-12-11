@@ -816,6 +816,7 @@ function toOptimizeResult(
     solver_message: "chosen from the efficient frontier",
     binding_constraints: [],
     sectors: frontier.sectors ?? {},
+    prices: frontier.prices ?? {},
     assumptions: {
       objective: goalId,
       return_estimator: { id: assumptions.return_estimator, params: {} },
@@ -834,6 +835,23 @@ function toOptimizeResult(
     },
     warnings: [],
   };
+}
+
+function zeroLotReason(
+  code: string,
+  weight: number,
+  lots: number,
+  frontier: FrontierResult,
+): string | null {
+  if (weight <= 0.0001 || lots !== 0) return null;
+  const unitPrice = frontier.prices?.[code];
+  const lotSize = frontier.assumptions.lot_sizes[code] ?? 100;
+  if (unitPrice && unitPrice > 0) {
+    return `1 lot (${lotSize} shares) costs ${formatVnd(
+      unitPrice * lotSize,
+    )}, which exceeds this stock's affordable allocation.`;
+  }
+  return "Latest price unavailable for lot sizing.";
 }
 
 function FrontierResults({
@@ -863,6 +881,8 @@ function FrontierResults({
     0,
   );
   if (!point) return null;
+  const totalCapital =
+    Object.values(point.values).reduce((sum, value) => sum + value, 0) + point.residual_cash;
   const remainingWarnings = (frontier.warnings ?? []).filter(
     (warning) => !warning.toLowerCase().startsWith("in-sample"),
   );
@@ -947,53 +967,64 @@ function FrontierResults({
             </tr>
           </thead>
           <tbody>
-            {frontier.symbols.map((code) => (
-              <tr key={code} className={tableRowHoverClass}>
-                <td
-                  className={`${tableBodyCellClass} sticky left-0 z-10 bg-surface font-mono font-medium text-fg`}
-                >
-                  <span>{code}</span>
-                  <button
-                    type="button"
-                    onClick={() => onOpenDetail(code)}
-                    aria-label={`Show fundamentals for ${code}`}
-                    className="ml-2 font-sans text-xs font-normal text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+            {frontier.symbols.map((code) => {
+              const lots = point.lots[code] ?? 0;
+              const weight = point.weights[code] ?? 0;
+              const lotReason = zeroLotReason(code, weight, lots, frontier);
+              return (
+                <tr key={code} className={tableRowHoverClass}>
+                  <td
+                    className={`${tableBodyCellClass} sticky left-0 z-10 bg-surface font-mono font-medium text-fg`}
                   >
-                    Details
-                  </button>
-                </td>
-                <td className={`${tableBodyCellClass} text-fg-secondary`}>
-                  {sectorByTicker[code] ?? "Unknown"}
-                </td>
-                <td
-                  className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg`}
-                >
-                  {formatWeight(point.weights[code] ?? 0)}
-                </td>
-                <td
-                  className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg-secondary`}
-                >
-                  {point.lots[code] ?? 0}
-                </td>
-                <td
-                  className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg-secondary`}
-                >
-                  {(point.shares[code] ?? 0).toLocaleString("en-US")}
-                </td>
-                <td
-                  className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg`}
-                >
-                  {formatVnd(point.values[code] ?? 0)}
-                </td>
-              </tr>
-            ))}
+                    <span>{code}</span>
+                    <button
+                      type="button"
+                      onClick={() => onOpenDetail(code)}
+                      aria-label={`Show fundamentals for ${code}`}
+                      className="ml-2 font-sans text-xs font-normal text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
+                    >
+                      Details
+                    </button>
+                  </td>
+                  <td className={`${tableBodyCellClass} text-fg-secondary`}>
+                    {sectorByTicker[code] ?? "Unknown"}
+                  </td>
+                  <td
+                    className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg`}
+                  >
+                    {formatWeight(weight)}
+                  </td>
+                  <td
+                    className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg-secondary`}
+                  >
+                    {lots}
+                    {lotReason && <InfoTip text={lotReason} />}
+                  </td>
+                  <td
+                    className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg-secondary`}
+                  >
+                    {(point.shares[code] ?? 0).toLocaleString("en-US")}
+                  </td>
+                  <td
+                    className={`${tableBodyCellClass} text-right font-mono tabular-nums text-fg`}
+                  >
+                    {formatVnd(point.values[code] ?? 0)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       <div className="text-sm text-fg-secondary">
         <span className="font-medium text-fg">Residual cash:</span>{" "}
-        <span className="font-mono tabular-nums">{formatVnd(point.residual_cash)}</span>
+        <span className="font-mono tabular-nums">
+          {formatVnd(point.residual_cash)}
+          {totalCapital > 0
+            ? ` (${((point.residual_cash / totalCapital) * 100).toFixed(1)}%)`
+            : ""}
+        </span>
       </div>
 
       {remainingWarnings.map((warning) => (

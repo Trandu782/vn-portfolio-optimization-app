@@ -2400,6 +2400,14 @@
           "min_variance": {
             "$ref": "#/components/schemas/FrontierPointResponse"
           },
+          "prices": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Latest raw close price per symbol used for lot rounding.",
+            "title": "Prices",
+            "type": "object"
+          },
           "random_cloud": {
             "items": {
               "$ref": "#/components/schemas/RandomCloudPointResponse"
@@ -3440,6 +3448,14 @@
               "type": "integer"
             },
             "title": "Lots",
+            "type": "object"
+          },
+          "prices": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Latest raw close price per symbol used for lot rounding.",
+            "title": "Prices",
             "type": "object"
           },
           "residual_cash": {

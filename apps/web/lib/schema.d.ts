@@ -1914,6 +1914,13 @@ export interface components {
             /** Frontier */
             frontier: components["schemas"]["FrontierPointResponse"][];
             min_variance: components["schemas"]["FrontierPointResponse"];
+            /**
+             * Prices
+             * @description Latest raw close price per symbol used for lot rounding.
+             */
+            prices?: {
+                [key: string]: number;
+            };
             /** Random Cloud */
             random_cloud: components["schemas"]["RandomCloudPointResponse"][];
             /** Risk Free Rate */
@@ -2327,6 +2334,13 @@ export interface components {
             expected_return: number;
             /** Lots */
             lots: {
+                [key: string]: number;
+            };
+            /**
+             * Prices
+             * @description Latest raw close price per symbol used for lot rounding.
+             */
+            prices?: {
                 [key: string]: number;
             };
             /** Residual Cash */

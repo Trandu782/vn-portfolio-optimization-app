@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
@@ -465,24 +465,16 @@ class V2Store:
         grouped: dict[str, list[AdjustedOHLCV]] = {}
         for idx in range(0, len(unique), chunk_size):
             chunk = unique[idx : idx + chunk_size]
+            columns: list[Any] = [
+                V2DailyPrice.symbol_code,
+                V2DailyPrice.date,
+                V2DailyPrice.close_adj,
+                V2DailyPrice.close_raw,
+                V2DailyPrice.source,
+            ]
             if include_volume:
-                statement = select(
-                    V2DailyPrice.symbol_code,
-                    V2DailyPrice.date,
-                    V2DailyPrice.close_adj,
-                    V2DailyPrice.close_raw,
-                    V2DailyPrice.source,
-                    V2DailyPrice.volume,
-                    V2DailyPrice.value,
-                )
-            else:
-                statement = select(
-                    V2DailyPrice.symbol_code,
-                    V2DailyPrice.date,
-                    V2DailyPrice.close_adj,
-                    V2DailyPrice.close_raw,
-                    V2DailyPrice.source,
-                )
+                columns.extend([V2DailyPrice.volume, V2DailyPrice.value])
+            statement = select(*columns)
             statement = statement.where(V2DailyPrice.symbol_code.in_(chunk))
             if start is not None:
                 statement = statement.where(V2DailyPrice.date >= start)
@@ -492,7 +484,11 @@ class V2Store:
             for row in self._session.execute(statement):
                 symbol_code, bar_date, close_adj, close_raw, source = row[:5]
                 adj = float(close_adj)
-                raw = float(close_raw) if close_raw is not None else None
+                raw = (
+                    float(close_raw)
+                    if close_raw is not None and float(close_raw) > 0.0
+                    else None
+                )
                 spot = raw if raw is not None else adj
                 vol = int(row[5] or 0) if include_volume else 0
                 val = (float(row[6]) if row[6] is not None else None) if include_volume else None
@@ -988,7 +984,7 @@ class V2Store:
             if include_anomalies
             else None
         )
-        columns = [
+        columns: list[Any] = [
             V2AdjustmentFlag.ticker,
             V2AdjustmentFlag.severity,
             V2AdjustmentFlag.flagged,
@@ -1000,9 +996,9 @@ class V2Store:
         ]
         if anomalies_col is not None:
             columns.append(anomalies_col)
-        statement = select(*columns).order_by(V2AdjustmentFlag.ticker)
+        flag_statement = select(*columns).order_by(V2AdjustmentFlag.ticker)
         records: list[AdjustmentFlagRecord] = []
-        for row in self._session.execute(statement):
+        for row in self._session.execute(flag_statement):
             raw_anomalies = row[8] if anomalies_col is not None else None
             records.append(
                 AdjustmentFlagRecord(

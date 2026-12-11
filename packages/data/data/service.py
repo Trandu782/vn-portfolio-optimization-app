@@ -479,7 +479,11 @@ class DataService:
                 open=bar.open,
                 high=bar.high,
                 low=bar.low,
-                close=bar.close_raw if bar.close_raw is not None else bar.close,
+                close=(
+                    bar.close_raw
+                    if bar.close_raw is not None and bar.close_raw > 0.0
+                    else bar.close
+                ),
                 adj_close=bar.close,
                 volume=bar.volume,
                 value=bar.value,

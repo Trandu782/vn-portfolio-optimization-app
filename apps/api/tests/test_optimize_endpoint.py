@@ -129,6 +129,8 @@ def test_optimize_returns_a_full_result(client: TestClient) -> None:
     assert body["residual_cash"] >= 0
     assert isinstance(body["binding_constraints"], list)
     assert isinstance(body["volatility"], float)
+    assert set(body["prices"]) == set(body["symbols"])
+    assert all(isinstance(price, float) and price > 0.0 for price in body["prices"].values())
 
     assumptions = body["assumptions"]
     assert assumptions["objective"] == "min_variance"
@@ -224,6 +226,8 @@ def test_frontier_returns_cloud_frontier_and_points(client: TestClient) -> None:
     body = response.json()
 
     assert set(body["symbols"]) == {"AAA", "BBB", "CCC"}
+    assert set(body["prices"]) == set(body["symbols"])
+    assert all(isinstance(price, float) and price > 0.0 for price in body["prices"].values())
     assert len(body["random_cloud"]) == 200
     assert len(body["frontier"]) >= 2
     for point in (body["min_variance"], body["tangency"], body["equal_weight"]):

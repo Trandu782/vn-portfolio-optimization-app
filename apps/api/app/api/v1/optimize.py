@@ -188,6 +188,10 @@ class OptimizeResponse(BaseModel):
         default_factory=dict,
         description="Resolved ticker -> ICB level-2 sector, so the UI never guesses.",
     )
+    prices: dict[str, float] = Field(
+        default_factory=dict,
+        description="Latest raw close price per symbol used for lot rounding.",
+    )
     assumptions: AssumptionsResponse
     warnings: list[str] = Field(default_factory=list)
 
@@ -312,6 +316,10 @@ class FrontierResponse(BaseModel):
         default_factory=dict,
         description="Resolved ticker -> ICB level-2 sector, so the UI never guesses.",
     )
+    prices: dict[str, float] = Field(
+        default_factory=dict,
+        description="Latest raw close price per symbol used for lot rounding.",
+    )
     assumptions: FrontierAssumptionsResponse
     warnings: list[str] = Field(default_factory=list)
 
@@ -392,13 +400,15 @@ def run_optimize(
         {sources_by_code[code] for code in universe.symbols if code in sources_by_code}
     )
 
+    prices = _latest_prices(universe)
+
     try:
         risk_free_rate = resolve_risk_free_rate(request.risk_free_rate_provider, settings)
         result = optimize(
             symbols=universe.symbols,
             exchanges=exchanges,
             returns=universe.returns_matrix,
-            prices=_latest_prices(universe),
+            prices=prices,
             capital=request.capital,
             objective_id=request.objective,
             return_estimator_id=DEFAULT_RETURN_ESTIMATOR,
@@ -428,7 +438,7 @@ def run_optimize(
 
     warnings = [f"{item.code} dropped: {item.reason}" for item in universe.dropped]
     warnings.extend(_stale_warnings(universe))
-    return _to_response(result, warnings, sectors)
+    return _to_response(result, warnings, sectors, prices)
 
 
 def _dedupe(symbols: list[str]) -> list[str]:
@@ -501,19 +511,26 @@ def _resolve_sectors(
 
 
 def _latest_prices(universe: UniverseBuildResult) -> dict[str, float]:
-    """Return the last finite close per symbol from the aligned price matrix."""
+    """Return the last strictly positive close per symbol from the price matrix.
+
+    A zero or non-finite close would make ``round_to_lots`` treat the position as
+    unaffordable and force ``lots = 0``, so only strictly positive closes are used.
+    """
     prices: dict[str, float] = {}
     matrix = universe.price_matrix
     for index, code in enumerate(universe.symbols):
         column = matrix[:, index]
-        finite = column[np.isfinite(column)]
-        if finite.size:
-            prices[code] = float(finite[-1])
+        valid = column[np.isfinite(column) & (column > 0.0)]
+        if valid.size:
+            prices[code] = float(valid[-1])
     return prices
 
 
 def _to_response(
-    result: OptimizeResult, warnings: list[str], sectors: dict[str, str]
+    result: OptimizeResult,
+    warnings: list[str],
+    sectors: dict[str, str],
+    prices: dict[str, float],
 ) -> OptimizeResponse:
     """Map the core result onto the API response model."""
     assumptions = result.assumptions
@@ -534,6 +551,7 @@ def _to_response(
         solver_message=result.solver_message,
         binding_constraints=list(result.binding_constraints),
         sectors={code: sectors[code] for code in result.symbols if sectors.get(code)},
+        prices={code: prices[code] for code in result.symbols if code in prices},
         assumptions=AssumptionsResponse(
             objective=assumptions.objective,
             return_estimator=dict(assumptions.return_estimator),
@@ -722,6 +740,7 @@ def _frontier_to_response(
         equal_weight=_round_point(result.equal_weight, prices, lot_sizes, capital),
         current=current,
         sectors={code: sectors[code] for code in universe.symbols if sectors.get(code)},
+        prices={code: prices[code] for code in result.symbols if code in prices},
         assumptions=FrontierAssumptionsResponse(
             data_sources=data_sources,
             start=start,

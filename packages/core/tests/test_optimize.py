@@ -216,6 +216,74 @@ def test_lot_rounding_never_exceeds_the_target_value() -> None:
     assert result.shares["A"] % 100 == 0
 
 
+def test_lot_rounding_reallocates_residual_cash_to_reduce_tracking_error() -> None:
+    """The screenshot scenario: zero-lot positions are funded from residual cash.
+
+    VIC (1 lot = 22.5M), VHM (1 lot = 6.04M) and VPL (1 lot = 6.5M) all floor to
+    zero, leaving ~34.1M idle. The reallocation pass funds the lots that cut the
+    squared weight error the most: VIC (the largest miss) first, then VHM (the
+    larger deficit of the two small positions). VPL's 6.5M lot no longer fits in
+    the ~3.4M left, so it stays at zero - reallocation never invests more than the
+    capital. Every previously-zero position is now considered for a whole lot
+    instead of silently keeping 0.
+    """
+    weights = {
+        "BSR": 0.25,
+        "STB": 0.25,
+        "VIC": 0.25,
+        "GAS": 0.0986,
+        "VHM": 0.0559,
+        "HDB": 0.0495,
+        "VPL": 0.0460,
+    }
+    prices = {
+        "BSR": 21_700.0,
+        "STB": 69_800.0,
+        "VIC": 225_000.0,
+        "GAS": 69_300.0,
+        "VHM": 60_400.0,
+        "HDB": 20_800.0,
+        "VPL": 65_000.0,
+    }
+    capital = 85_695_000.0
+    result = round_to_lots(
+        weights=weights,
+        prices=prices,
+        capital=capital,
+        lot_sizes=dict.fromkeys(weights, 100),
+    )
+    assert result.lots["VIC"] == 1
+    assert result.lots["VHM"] == 1
+    # VIC + VHM already consume 28.54M of the 34.14M residual, so the 6.5M VPL lot
+    # no longer fits; this asserts the "never exceeds capital" guarantee holds even
+    # though VPL would otherwise reduce the weight error too.
+    assert result.lots["VPL"] == 0
+    assert sum(result.values.values()) <= capital
+    assert result.residual_cash < 5_000_000
+
+
+def test_lot_rounding_keeps_zero_when_single_lot_worsens_error_or_exceeds_capital() -> None:
+    # A's target is 4M but one lot costs 10M (> 2x the target), so rounding up
+    # would increase the squared weight error.
+    worsens = round_to_lots(
+        weights={"A": 0.04, "B": 0.96},
+        prices={"A": 100_000.0, "B": 10_000.0},
+        capital=100_000_000.0,
+        lot_sizes={"A": 100, "B": 100},
+    )
+    assert worsens.lots["A"] == 0
+
+    # A single lot costs more than the whole capital, so it can never be funded.
+    unaffordable = round_to_lots(
+        weights={"A": 1.0},
+        prices={"A": 2_000_000.0},
+        capital=100_000.0,
+        lot_sizes={"A": 100},
+    )
+    assert unaffordable.lots["A"] == 0
+    assert unaffordable.residual_cash == 100_000
+
+
 def test_lot_size_lookup_is_case_insensitive() -> None:
     assert lot_size_for("HOSE", DEFAULT_MARKET_RULES) == 100
     assert lot_size_for("upcom", DEFAULT_MARKET_RULES) == 100
