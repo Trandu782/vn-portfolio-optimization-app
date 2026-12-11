@@ -141,8 +141,8 @@ class OptimizeRequest(BaseModel):
     sectors: dict[TickerSymbol, str] | None = Field(
         default=None,
         description=(
-            "Optional ticker -> sector map for the maximum-sector-weight constraint. "
-            "Symbols missing from the map are grouped as 'Unknown'."
+            "Optional ticker -> sector override. Stored V2 ICB level-2 sectors "
+            "fill any symbol left out; only a symbol with neither is 'Unknown'."
         ),
     )
 
@@ -184,6 +184,10 @@ class OptimizeResponse(BaseModel):
     solver_status: str
     solver_message: str
     binding_constraints: list[str]
+    sectors: dict[str, str] = Field(
+        default_factory=dict,
+        description="Resolved ticker -> ICB level-2 sector, so the UI never guesses.",
+    )
     assumptions: AssumptionsResponse
     warnings: list[str] = Field(default_factory=list)
 
@@ -229,8 +233,8 @@ class FrontierRequest(BaseModel):
     sectors: dict[TickerSymbol, str] | None = Field(
         default=None,
         description=(
-            "Optional ticker -> sector map for the maximum-sector-weight constraint. "
-            "Symbols missing from the map are grouped as 'Unknown'."
+            "Optional ticker -> sector override. Stored V2 ICB level-2 sectors "
+            "fill any symbol left out; only a symbol with neither is 'Unknown'."
         ),
     )
     max_sector_weight: FiniteFloat | None = Field(
@@ -304,6 +308,10 @@ class FrontierResponse(BaseModel):
     tangency: FrontierPointResponse
     equal_weight: FrontierPointResponse
     current: FrontierPointResponse | None
+    sectors: dict[str, str] = Field(
+        default_factory=dict,
+        description="Resolved ticker -> ICB level-2 sector, so the UI never guesses.",
+    )
     assumptions: FrontierAssumptionsResponse
     warnings: list[str] = Field(default_factory=list)
 
@@ -367,7 +375,7 @@ def run_optimize(
         )
     if not codes:
         raise HTTPException(status_code=422, detail="provide at least one symbol")
-    sectors = _normalize_sectors(request.sectors, codes)
+    sectors = _resolve_sectors(service, request.sectors, codes)
 
     series, sources_by_code = _load_symbol_series_batch(
         service, codes, request.start, request.end
@@ -420,7 +428,7 @@ def run_optimize(
 
     warnings = [f"{item.code} dropped: {item.reason}" for item in universe.dropped]
     warnings.extend(_stale_warnings(universe))
-    return _to_response(result, warnings)
+    return _to_response(result, warnings, sectors)
 
 
 def _dedupe(symbols: list[str]) -> list[str]:
@@ -469,6 +477,29 @@ def _normalize_sectors(
     return normalized
 
 
+def _resolve_sectors(
+    service: DataService, request_sectors: dict[str, str] | None, codes: list[str]
+) -> dict[str, str]:
+    """Merge the stored V2 sectors with any caller-supplied override.
+
+    ``v2_sector_map`` is the same table the Sector tab reads, so an optimization
+    request that omits ``sectors`` - or names only some tickers - still groups by
+    the real ICB level-2 sector instead of defaulting every ticker to ``Unknown``
+    (which also made a sector cap look infeasible). A non-empty label supplied by
+    the caller takes precedence; a ticker with neither a stored nor a supplied
+    sector stays absent and the core helper labels it ``Unknown``.
+    """
+    normalized = _normalize_sectors(request_sectors, codes) or {}
+    stored = service.get_sectors_batch(codes)
+    resolved: dict[str, str] = {
+        code: sector for code, sector in stored.items() if sector
+    }
+    for code, sector in normalized.items():
+        if sector:
+            resolved[code] = sector
+    return resolved
+
+
 def _latest_prices(universe: UniverseBuildResult) -> dict[str, float]:
     """Return the last finite close per symbol from the aligned price matrix."""
     prices: dict[str, float] = {}
@@ -481,7 +512,9 @@ def _latest_prices(universe: UniverseBuildResult) -> dict[str, float]:
     return prices
 
 
-def _to_response(result: OptimizeResult, warnings: list[str]) -> OptimizeResponse:
+def _to_response(
+    result: OptimizeResult, warnings: list[str], sectors: dict[str, str]
+) -> OptimizeResponse:
     """Map the core result onto the API response model."""
     assumptions = result.assumptions
     return OptimizeResponse(
@@ -500,6 +533,7 @@ def _to_response(result: OptimizeResult, warnings: list[str]) -> OptimizeRespons
         solver_status=result.solver_status,
         solver_message=result.solver_message,
         binding_constraints=list(result.binding_constraints),
+        sectors={code: sectors[code] for code in result.symbols if sectors.get(code)},
         assumptions=AssumptionsResponse(
             objective=assumptions.objective,
             return_estimator=dict(assumptions.return_estimator),
@@ -573,7 +607,7 @@ def run_frontier(
         )
     if not codes:
         raise HTTPException(status_code=422, detail="provide at least one symbol")
-    sectors = _normalize_sectors(request.sectors, codes)
+    sectors = _resolve_sectors(service, request.sectors, codes)
 
     series, sources_by_code = _load_symbol_series_batch(
         service, codes, request.start, request.end
@@ -626,6 +660,7 @@ def run_frontier(
         request.end,
         request.capital,
         config,
+        sectors,
     )
 
 
@@ -638,6 +673,7 @@ def _frontier_to_response(
     end: date,
     capital: int,
     config: Settings,
+    sectors: dict[str, str],
 ) -> FrontierResponse:
     """Map the core frontier result onto the API response, rounding every point.
 
@@ -685,6 +721,7 @@ def _frontier_to_response(
         tangency=_round_point(result.tangency, prices, lot_sizes, capital),
         equal_weight=_round_point(result.equal_weight, prices, lot_sizes, capital),
         current=current,
+        sectors={code: sectors[code] for code in universe.symbols if sectors.get(code)},
         assumptions=FrontierAssumptionsResponse(
             data_sources=data_sources,
             start=start,

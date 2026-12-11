@@ -22,7 +22,7 @@ from data.db.repositories import SqlSymbolRepository
 from data.models import SymbolInfo
 from data.offline import StaticHttpClient
 from data.settings import get_settings
-from data.v2.schemas import AdjustedOHLCV
+from data.v2.schemas import AdjustedOHLCV, SectorMap
 from data.v2.store import V2Store
 
 TODAY = date(2024, 1, 8)
@@ -359,5 +359,105 @@ def test_frontier_loads_prices_once_without_double_fetching_data_sources(
     assert front_resp.status_code == 200, front_resp.text
     assert front_resp.json()["assumptions"]["data_sources"] == ["test"]
     assert sorted(fetched_symbols) == ["AAA", "BBB", "CCC"]
+
+
+#: The five-ticker universe used by the stored-sector regression test.
+_SECTOR_CODES = ("DCM", "NVB", "LPB", "MSR", "MBB")
+#: ICB level-2 sectors stored in ``v2_sector_map`` for that universe.
+_STORED_SECTORS = {
+    "DCM": "Chemicals",
+    "NVB": "Banks",
+    "LPB": "Banks",
+    "MSR": "Basic Resources",
+    "MBB": "Banks",
+}
+#: The tickers whose weights the sector cap must bound.
+_BANK_CODES = ("NVB", "LPB", "MBB")
+
+
+def _seed_sector_universe() -> None:
+    """Seed five tickers with V2 prices and stored ICB sectors (no V1 sectors).
+
+    ``SymbolInfo`` carries no sector in V1, so the endpoint must read the V2
+    ``sector_map`` table to resolve the labels and apply the sector cap.
+    """
+    context = data_pkg.get_context()
+    with session_scope(context.session_factory) as session:
+        symbols = SqlSymbolRepository(session)
+        store = V2Store(session)
+        for code, base, phase in (
+            ("DCM", 20_000.0, 0.0),
+            ("NVB", 12_000.0, 2.0),
+            ("LPB", 18_000.0, 4.0),
+            ("MSR", 25_000.0, 6.0),
+            ("MBB", 22_000.0, 8.0),
+        ):
+            symbols.upsert(
+                SymbolInfo(code=code, exchange="HOSE", type="stock", source="test")
+            )
+            store.upsert_prices(
+                code,
+                _v2_bars(START, 260, base=base, phase=phase),
+                price_adjustment_basis="ssi_adjusted",
+                data_as_of=TODAY,
+            )
+        store.upsert_sectors(
+            [
+                SectorMap(
+                    ticker=code,
+                    exchange="HOSE",
+                    icb_level2_name=sector,
+                    source="test",
+                    as_of=TODAY,
+                )
+                for code, sector in _STORED_SECTORS.items()
+            ]
+        )
+
+
+def test_optimize_and_frontier_resolve_v2_sectors_without_request_map(
+    client: TestClient,
+) -> None:
+    """Both endpoints read the stored V2 sectors when the request omits them."""
+    _seed_sector_universe()
+
+    optimize_response = client.post(
+        "/api/v1/optimize",
+        json=_payload(
+            symbols=list(_SECTOR_CODES),
+            constraints=[
+                {"id": "max_weight", "params": {"max_weight": 0.6}},
+                {"id": "max_sector_weight", "params": {"max_sector_weight": 0.4}},
+            ],
+        ),
+    )
+    assert optimize_response.status_code == 200, optimize_response.text
+    body = optimize_response.json()
+
+    assert body["sectors"] == _STORED_SECTORS
+    assert "Unknown" not in body["sectors"].values()
+    banks = sum(body["weights"][code] for code in _BANK_CODES)
+    assert banks <= 0.4 + 1e-6
+
+    frontier_response = client.post(
+        "/api/v1/optimize/frontier",
+        json=_frontier_payload(
+            symbols=list(_SECTOR_CODES),
+            capital=500_000_000,
+            max_weight=0.6,
+            max_sector_weight=0.4,
+            num_portfolios=200,
+        ),
+    )
+    assert frontier_response.status_code == 200, frontier_response.text
+    frontier_body = frontier_response.json()
+
+    assert frontier_body["sectors"] == _STORED_SECTORS
+    assert "Unknown" not in frontier_body["sectors"].values()
+    capped_points = [frontier_body["min_variance"], frontier_body["tangency"]]
+    capped_points.extend(frontier_body["frontier"])
+    for point in capped_points:
+        banks = sum(point["weights"].get(code, 0.0) for code in _BANK_CODES)
+        assert banks <= 0.4 + 1e-6
 
 

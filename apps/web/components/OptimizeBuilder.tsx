@@ -295,6 +295,14 @@ export function OptimizeBuilder() {
   const capital = resolveCapital(capitalMode, evaluation?.total_value ?? null, newCapital);
   const keptCount = universeResult?.symbols.length ?? 0;
   const sizeWarnings = keptCount ? universeSizeWarnings(keptCount) : [];
+  // The API resolves the stored V2 ICB sectors, so its map covers every ticker in
+  // the run; the universe view only knows the kept tickers and may be empty. Merge
+  // both (the frontier's resolved map wins) so the sector bar and table never show
+  // "Unknown" for a ticker the backend classified.
+  const resolvedSectors = useMemo(
+    () => ({ ...v2View.sectorByTicker, ...(frontier?.sectors ?? {}) }),
+    [v2View.sectorByTicker, frontier?.sectors],
+  );
 
   const handleFind = useCallback(
     async function () {
@@ -713,7 +721,7 @@ export function OptimizeBuilder() {
             onUse={handleUsePortfolio}
             onOpenDetail={setDetailSymbol}
             dropped={universeResult?.dropped ?? []}
-            sectorByTicker={v2View.sectorByTicker}
+            sectorByTicker={resolvedSectors}
           />
           <BacktestSection
             symbols={frontier.symbols}
@@ -732,9 +740,7 @@ export function OptimizeBuilder() {
                 : null
             }
             sectors={
-              Object.keys(v2View.sectorByTicker).length > 0
-                ? v2View.sectorByTicker
-                : null
+              Object.keys(resolvedSectors).length > 0 ? resolvedSectors : null
             }
             targetWeights={frontier.frontier[frontierIndex]?.weights ?? {}}
             returnsMatrix={universeResult?.returns_matrix}
@@ -809,6 +815,7 @@ function toOptimizeResult(
     solver_status: "frontier",
     solver_message: "chosen from the efficient frontier",
     binding_constraints: [],
+    sectors: frontier.sectors ?? {},
     assumptions: {
       objective: goalId,
       return_estimator: { id: assumptions.return_estimator, params: {} },

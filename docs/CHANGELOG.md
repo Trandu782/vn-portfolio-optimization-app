@@ -20,6 +20,8 @@ project follows [Semantic Versioning](https://semver.org/).
   - Restructured **Sector → Fundamentals** (`FundamentalsAnalysis.tsx`, `FundamentalsControls.tsx`) with shared ticker search and a `Financial ratios` | `Financial statements` segmented toggle, plus `apps/web/lib/statements.ts`, `FinancialStatementsDetail.tsx`, and `FinancialStatementsPanel.tsx` (Vietstock/Fireant-style Billion VND table with Vietnamese `InfoTip` labels, YoY/QoQ growth sub-values, and click-to-plot interactive Recharts bar chart).
   - Regenerated `apps/api/openapi.json` and `apps/web/lib/schema.d.ts`, and added `fetchPriceRanges` and `fetchFinancialStatements` in `apps/web/lib/api.ts`.
   - Covered by `packages/data/tests/test_v2_migrations.py`, `packages/data/tests/test_v2_statements.py`, `packages/data/tests/test_v2_tcbs_statements_import.py`, `apps/api/tests/test_v2_statements_endpoint.py`, and `apps/web/lib/statements.test.ts`.
+- **Optimize Tab Sector Resolution Fix**:
+  - `POST /api/v1/optimize` and `POST /api/v1/optimize/frontier` now resolve ticker sectors from the V2 `v2_sector_map` table (`V2Store.get_sectors_batch`, `DataService.get_sectors_batch`) when the request omits `sectors`, so the sector allocation bar and the sector column no longer show `Unknown 100%` and `max_sector_weight` caps the real ICB level-2 sectors. Both responses return the resolved `sectors` map, and `OptimizeBuilder.tsx` merges it with the universe view before rendering the results and the backtest. Covered by `test_optimize_and_frontier_resolve_v2_sectors_without_request_map`.
 
 ### v3.0.4
 

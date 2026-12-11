@@ -329,6 +329,13 @@ change while the sample covariance stays trustworthy by default.
 store); capping only the frontier (the cloud would then show portfolios the cap
 forbids).
 
+**Update (sector resolution).** The sector map on the request is now an optional
+override: `apps/api/app/api/v1/optimize.py` resolves any ticker the caller leaves out
+from `v2_sector_map` through `DataService.get_sectors_batch`, so a request that omits
+`sectors` no longer groups the whole universe as `Unknown` (which also made a sector
+cap look infeasible) and both responses return the resolved map. The lookup stays in
+the API layer, so `packages/core` remains DB-free and still receives a plain mapping.
+
 ## D-016 — `--members` dev backfill and overlap-based re-base detection
 
 **Decision.** Two additive changes to the precompute pipeline, with no schema

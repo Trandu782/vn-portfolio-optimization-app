@@ -120,6 +120,21 @@ class DataService:
             result.update(fetched)
         return result
 
+    def get_sectors_batch(self, codes: Sequence[str]) -> dict[str, str]:
+        """Return the stored ICB level-2 sector per ticker (a gap is omitted).
+
+        Reads ``v2_sector_map`` - the table the Sector tab already uses - so the
+        optimizer resolves real sectors on every configured DB backend (SQLite,
+        Postgres, the Cloudflare R2 snapshot and Supabase) instead of relying on a
+        caller-supplied map. Tickers are de-duplicated and upper-cased; a ticker
+        without a stored sector is absent from the result.
+        """
+        unique = list(dict.fromkeys(code.strip().upper() for code in codes if code.strip()))
+        if not unique:
+            return {}
+        with session_scope(self._session_factory) as session:
+            return V2Store(session).get_sectors_batch(unique)
+
     def get_index_constituents(self, index_code: str) -> list[str]:
         """Return an index's members, populating them on first use.
 

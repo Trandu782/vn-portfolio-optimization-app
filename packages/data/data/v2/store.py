@@ -304,6 +304,25 @@ class V2Store:
         statement = select(V2SectorMap).order_by(V2SectorMap.ticker)
         return [_sector_record(row) for row in self._session.scalars(statement)]
 
+    def get_sectors_batch(self, tickers: Sequence[str]) -> dict[str, str]:
+        """Return ``{TICKER: icb_level2_name}`` for the requested tickers.
+
+        Tickers are upper-cased before the lookup and a ticker without a stored
+        sector row (a coverage gap) is omitted, so the caller can fall back to its
+        own label instead of receiving an empty name.
+        """
+        unique = sorted({ticker.strip().upper() for ticker in tickers if ticker.strip()})
+        if not unique:
+            return {}
+        statement = select(V2SectorMap.ticker, V2SectorMap.icb_level2_name).where(
+            V2SectorMap.ticker.in_(unique)
+        )
+        return {
+            ticker.upper(): name
+            for ticker, name in self._session.execute(statement)
+            if name
+        }
+
     # -- index membership --------------------------------------------------
     def replace_membership(
         self, index_code: str, codes: Sequence[str], *, as_of: date, source: str

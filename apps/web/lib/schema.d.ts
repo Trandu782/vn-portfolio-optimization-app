@@ -1880,7 +1880,7 @@ export interface components {
             risk_free_rate_provider: string;
             /**
              * Sectors
-             * @description Optional ticker -> sector map for the maximum-sector-weight constraint. Symbols missing from the map are grouped as 'Unknown'.
+             * @description Optional ticker -> sector override. Stored V2 ICB level-2 sectors fill any symbol left out; only a symbol with neither is 'Unknown'.
              */
             sectors?: {
                 [key: string]: string;
@@ -1918,6 +1918,13 @@ export interface components {
             random_cloud: components["schemas"]["RandomCloudPointResponse"][];
             /** Risk Free Rate */
             risk_free_rate: number;
+            /**
+             * Sectors
+             * @description Resolved ticker -> ICB level-2 sector, so the UI never guesses.
+             */
+            sectors?: {
+                [key: string]: string;
+            };
             /** Symbols */
             symbols: string[];
             tangency: components["schemas"]["FrontierPointResponse"];
@@ -2286,7 +2293,7 @@ export interface components {
             risk_free_rate_provider: string;
             /**
              * Sectors
-             * @description Optional ticker -> sector map for the maximum-sector-weight constraint. Symbols missing from the map are grouped as 'Unknown'.
+             * @description Optional ticker -> sector override. Stored V2 ICB level-2 sectors fill any symbol left out; only a symbol with neither is 'Unknown'.
              */
             sectors?: {
                 [key: string]: string;
@@ -2324,6 +2331,13 @@ export interface components {
             };
             /** Residual Cash */
             residual_cash: number;
+            /**
+             * Sectors
+             * @description Resolved ticker -> ICB level-2 sector, so the UI never guesses.
+             */
+            sectors?: {
+                [key: string]: string;
+            };
             /** Shares */
             shares: {
                 [key: string]: number;

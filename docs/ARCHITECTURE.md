@@ -352,9 +352,12 @@ filtering. Adjustment-quality flags are precomputed by the pipeline into
 `v2_adjustment_flags` (migration `0003_v2_adjustment_flags`) so a read endpoint never
 recomputes them per request; `flags_available` separates "not computed yet" from
 "no flags". The `max_sector_weight` constraint is registered like the others and is
-applied to both the exact frontier and the random cloud; `Settings.max_optimize_stocks`
-(default 30) caps how many tickers the Optimize tab sends and is published on
-`GET /api/v1/optimize/options`.
+applied to both the exact frontier and the random cloud; the API resolves any ticker
+the request leaves out of its `sectors` map from `v2_sector_map`
+(`DataService.get_sectors_batch`) and returns the resolved map on both responses, so
+the Sector column and the allocation bar never fall back to `Unknown`.
+`Settings.max_optimize_stocks` (default 30) caps how many tickers the Optimize tab
+sends and is published on `GET /api/v1/optimize/options`.
 
 ## Deployment
 

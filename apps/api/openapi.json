@@ -2322,7 +2322,7 @@
                 "type": "null"
               }
             ],
-            "description": "Optional ticker -> sector map for the maximum-sector-weight constraint. Symbols missing from the map are grouped as 'Unknown'.",
+            "description": "Optional ticker -> sector override. Stored V2 ICB level-2 sectors fill any symbol left out; only a symbol with neither is 'Unknown'.",
             "title": "Sectors"
           },
           "seed": {
@@ -2410,6 +2410,14 @@
           "risk_free_rate": {
             "title": "Risk Free Rate",
             "type": "number"
+          },
+          "sectors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Resolved ticker -> ICB level-2 sector, so the UI never guesses.",
+            "title": "Sectors",
+            "type": "object"
           },
           "symbols": {
             "items": {
@@ -3365,7 +3373,7 @@
                 "type": "null"
               }
             ],
-            "description": "Optional ticker -> sector map for the maximum-sector-weight constraint. Symbols missing from the map are grouped as 'Unknown'.",
+            "description": "Optional ticker -> sector override. Stored V2 ICB level-2 sectors fill any symbol left out; only a symbol with neither is 'Unknown'.",
             "title": "Sectors"
           },
           "settings": {
@@ -3437,6 +3445,14 @@
           "residual_cash": {
             "title": "Residual Cash",
             "type": "integer"
+          },
+          "sectors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Resolved ticker -> ICB level-2 sector, so the UI never guesses.",
+            "title": "Sectors",
+            "type": "object"
           },
           "shares": {
             "additionalProperties": {
